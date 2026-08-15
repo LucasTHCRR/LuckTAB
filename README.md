@@ -1,6 +1,6 @@
 # LuckTAB
 
-[![bStats](https://bstats.org/signatures/bukkit/LuckTAB.svg)](https://bstats.org/plugin/bukkit/LuckTAB/32022)
+[![bStats](https://bstats.org/signatures/bukkit/LuckTAB%20by%20LucasTHCR.svg)](https://bstats.org/plugin/bukkit/LuckTAB%20by%20LucasTHCR/32022)
 
 Tab list, name tags, sidebar and chat format, all driven by the LuckPerms group a
 player is in. One `config.yml` decides what a rank looks like, and the plugin
