@@ -1,0 +1,33 @@
+name: LuckTAB
+version: '${project.version}'
+main: de.empireblocks.luckTAB.LuckTAB
+api-version: '1.21'
+author: LucasTHCR
+website: https://dc.gg/paperstream
+load: POSTWORLD
+
+depend:
+  - LuckPerms
+
+softdepend:
+  - PlaceholderAPI
+
+commands:
+  lucktab:
+    description: LuckTAB management command
+    usage: /lucktab <reload|migrate>
+    permission: lucktab.use
+
+permissions:
+  lucktab.use:
+    description: Allows using /lucktab
+    default: op
+  lucktab.reload:
+    description: Allows reloading the LuckTAB configuration
+    default: op
+  lucktab.migrate:
+    description: Allows migrating prefixes between LuckTAB and LuckPerms
+    default: op
+  lucktab.info:
+    description: Allows using /lucktab info
+    default: op
