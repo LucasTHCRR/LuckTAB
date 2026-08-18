@@ -65,7 +65,7 @@ public final class TabListDisplay {
 
         float offset = text.gradientOffset();
         String raw = text.gradient(entry.prefix(), offset)
-                + entry.color()
+                + entry.colorOrReset()
                 + player.getName()
                 + text.gradient(entry.suffix(), offset);
 

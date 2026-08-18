@@ -70,10 +70,10 @@ chatFormat: "%chatPrefix%%playerName% &8» &7%message%"
 #   Hex      → "admin;&#FF5555[Admin] &7;;&#FF5555"
 #   Gradient → "owner;<gradient:#FF0000:#FF7700>[Owner] </gradient>;;&#FF7700"
 prefixes:
-  - "owner;<gradient:#FF0000:#FF7700>[Owner] </gradient>;;&#FF7700"
-  - "admin;&#FF5555[Admin] &7;;&#FF5555"
-  - "mod;&#5555FF[Mod] &7;;&#5555FF"
-  - "vip;&6[VIP] &7;;&6"
+  - "owner;<gradient:#FF0000:#FF7700>[Owner] </gradient>;;&7"
+  - "admin;&#FF5555[Admin] &7;;&7"
+  - "mod;&#5555FF[Mod] &7;;&7"
+  - "vip;&6[VIP] &7;;&7"
   - "default;&7[Player] &7;;&7"
 
 # ── Header & Footer ───────────────────────────

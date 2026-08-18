@@ -34,12 +34,13 @@ abstract class ChatFormatter {
         RankEntry rank = plugin.ranks().cachedOrLookup(player);
         String prefix = rank != null ? text.gradient(rank.prefix(), offset) : "";
         String suffix = rank != null ? text.gradient(rank.suffix(), offset) : "";
+        String nameColor = rank != null ? rank.colorOrReset() : "&r";
 
         String format = plugin.getConfig().getString("chatFormat", DEFAULT_FORMAT);
         format = format.replace("%message%", messageToken)
                 .replace("%chatPrefix%", prefix)
                 .replace("%chatSuffix%", suffix)
-                .replace("%playerName%", player.getName());
+                .replace("%playerName%", nameColor + player.getName());
 
         format = text.plainPlaceholders(format, player);
         format = text.pingColorPlaceholder(format, player);

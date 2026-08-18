@@ -21,4 +21,15 @@ public record RankEntry(String group, String prefix, String suffix, String color
                 .replaceAll("[^a-zA-Z0-9_]", "");
         return name.length() > MAX_TEAM_NAME_LENGTH ? name.substring(0, MAX_TEAM_NAME_LENGTH) : name;
     }
+
+    /**
+     * The color code to put in front of the player's name, falling back to a reset.
+     *
+     * <p>Tab list and chat build the whole line as one string, so without an explicit
+     * reset here the player's name would keep bleeding whatever color the prefix (e.g.
+     * a gradient) last used instead of showing in its own configured or default color.
+     */
+    public String colorOrReset() {
+        return color.isEmpty() ? "&r" : color;
+    }
 }
