@@ -1,8 +1,25 @@
-# LuckTAB
+<div align="center">
+
+[![Discord](https://img.shields.io/badge/Discord-dc.gg%2Fpaperstream-5865F2?style=flat-square&logo=discord&logoColor=white)](https://dc.gg/paperstream)
+[![Release](https://img.shields.io/modrinth/v/lucktab?style=flat-square&label=release&color=00AF5C)](https://modrinth.com/plugin/lucktab/versions)
+[![Downloads](https://img.shields.io/modrinth/dt/lucktab?style=flat-square&label=downloads&color=00AF5C)](https://modrinth.com/plugin/lucktab)
+[![Servers](https://img.shields.io/bstats/servers/32022?style=flat-square&label=servers&color=1E90FF)](https://bstats.org/plugin/bukkit/LuckTAB%20by%20LucasTHCR/32022)
+[![License](https://img.shields.io/badge/license-GPL--3.0-blue?style=flat-square)](https://www.gnu.org/licenses/gpl-3.0.txt)
+
+[![Built with Java 21](https://raw.githubusercontent.com/intergrav/devins-badges/v3/assets/cozy/built-with/java21_vector.svg)](https://adoptium.net/)
+[![Available for Paper](https://raw.githubusercontent.com/intergrav/devins-badges/v3/assets/cozy/supported/paper_vector.svg)](https://papermc.io/)
+[![Available for Purpur](https://raw.githubusercontent.com/intergrav/devins-badges/v3/assets/cozy/supported/purpur_vector.svg)](https://purpurmc.org/)
+[![Available for Spigot](https://raw.githubusercontent.com/intergrav/devins-badges/v3/assets/cozy/supported/spigot_vector.svg)](https://www.spigotmc.org/)
+[![Available for Bukkit](https://raw.githubusercontent.com/intergrav/devins-badges/v3/assets/cozy/supported/bukkit_vector.svg)](https://dev.bukkit.org/)
 
 [![Chat with us on Discord](https://raw.githubusercontent.com/intergrav/devins-badges/v3/assets/cozy/social/discord-plural_vector.svg)](https://dc.gg/paperstream)
+[![Available on Codeberg](https://raw.githubusercontent.com/intergrav/devins-badges/v3/assets/cozy/available/codeberg_vector.svg)](https://codeberg.org/LucasTHCR/LuckTAB)
+
+</div>
 
 [![bStats](https://bstats.org/signatures/bukkit/LuckTAB%20by%20LucasTHCR.svg)](https://bstats.org/plugin/bukkit/LuckTAB%20by%20LucasTHCR/32022)
+
+# LuckTAB
 
 Tab list, name tags, sidebar and chat format, all driven by the LuckPerms group a
 player is in. One `config.yml` decides what a rank looks like, and the plugin
