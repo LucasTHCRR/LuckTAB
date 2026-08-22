@@ -1,5 +1,7 @@
 # LuckTAB
 
+[![Chat with us on Discord](https://raw.githubusercontent.com/intergrav/devins-badges/v3/assets/cozy/social/discord-plural_vector.svg)](https://dc.gg/paperstream)
+
 [![bStats](https://bstats.org/signatures/bukkit/LuckTAB%20by%20LucasTHCR.svg)](https://bstats.org/plugin/bukkit/LuckTAB%20by%20LucasTHCR/32022)
 
 Tab list, name tags, sidebar and chat format, all driven by the LuckPerms group a
