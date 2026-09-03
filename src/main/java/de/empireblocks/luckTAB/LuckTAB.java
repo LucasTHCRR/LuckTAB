@@ -153,10 +153,10 @@ public final class LuckTAB extends JavaPlugin {
         try {
             Class.forName("io.papermc.paper.event.player.AsyncChatEvent");
             Class.forName("net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer");
-            getLogger().info("Paper detected — full feature set enabled.");
+            getLogger().info("Paper detected - full feature set enabled.");
             return true;
         } catch (ClassNotFoundException exception) {
-            getLogger().info("Spigot detected — using legacy color codes.");
+            getLogger().info("Spigot detected - using legacy color codes.");
             return false;
         }
     }

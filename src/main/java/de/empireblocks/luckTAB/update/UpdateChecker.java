@@ -56,7 +56,7 @@ public final class UpdateChecker {
 
     private void report(String latest) {
         if (latest.equalsIgnoreCase(currentVersion)) {
-            logger.info("Running version " + currentVersion + " — up to date!");
+            logger.info("Running version " + currentVersion + " - up to date!");
             return;
         }
         availableVersion = latest;

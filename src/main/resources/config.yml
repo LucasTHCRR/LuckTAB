@@ -1,5 +1,5 @@
 # ══════════════════════════════════════════════
-#  LuckTAB — config.yml
+#  LuckTAB - config.yml
 #  Author: LucasTHCR | dc.gg/paperstream
 # ══════════════════════════════════════════════
 #
@@ -14,19 +14,19 @@
 #  Gradient → <gradient:#RRGGBB:#RRGGBB>text</gradient> [Paper only in scoreboard lines]
 #
 #  BUILT-IN PLACEHOLDERS
-#  %player%                — player name
-#  %world%                 — current world name
-#  %server_online%         — online player count
-#  %server_max_players%    — max player count
-#  %player_ping%           — ping in ms (plain number)
-#  %lucktab_ping_colored%  — ping colored green/yellow/red (thresholds below)
-#  %lucktab_rank%          — colored rank prefix
-#  %lucktab_prefix%        — same as %lucktab_rank%
-#  %lucktab_suffix%        — rank suffix
-#  %lucktab_color%         — rank name color
-#  %lucktab_rank_display%  — prefix + color + group name + suffix
-#  %chatPrefix%            — rank prefix (chat only)
-#  %chatSuffix%            — rank suffix (chat only)
+#  %player%                - player name
+#  %world%                 - current world name
+#  %server_online%         - online player count
+#  %server_max_players%    - max player count
+#  %player_ping%           - ping in ms (plain number)
+#  %lucktab_ping_colored%  - ping colored green/yellow/red (thresholds below)
+#  %lucktab_rank%          - colored rank prefix
+#  %lucktab_prefix%        - same as %lucktab_rank%
+#  %lucktab_suffix%        - rank suffix
+#  %lucktab_color%         - rank name color
+#  %lucktab_rank_display%  - prefix + color + group name + suffix
+#  %chatPrefix%            - rank prefix (chat only)
+#  %chatSuffix%            - rank suffix (chat only)
 #
 #  PlaceholderAPI placeholders (e.g. %vault_eco_balance%) work everywhere
 #  if PlaceholderAPI is installed.
@@ -34,8 +34,8 @@
 
 # ── Ping Colors ───────────────────────────────
 # Thresholds for %lucktab_ping_colored%
-# good   → green  (&a) — ping <= this value
-# medium → yellow (&e) — ping <= this value
+# good   → green  (&a) - ping <= this value
+# medium → yellow (&e) - ping <= this value
 # above medium → red (&c)
 ping-colors:
   good: 50
@@ -109,7 +109,7 @@ scoreboard:
     default:
       # Title: hex and gradient work on Paper and Spigot
       title: "<gradient:#FF0000:#FF7700>MyServer</gradient>"
-      # Lines: hex/gradient work on Paper only — use legacy on Spigot
+      # Lines: hex/gradient work on Paper only - use legacy on Spigot
       lines:
         - ""
         - "&7Rank: %lucktab_rank%"

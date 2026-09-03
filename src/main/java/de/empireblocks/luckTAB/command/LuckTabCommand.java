@@ -90,14 +90,14 @@ public final class LuckTabCommand implements TabExecutor {
             migrator.fromLuckPerms(sender);
         } else {
             sender.sendMessage(plugin.text().parse(
-                    "&6LuckTAB &7— Usage: &f/lucktab migrate <to-luckperms|from-luckperms>"));
+                    "&6LuckTAB &7- Usage: &f/lucktab migrate <to-luckperms|from-luckperms>"));
         }
     }
 
     private void sendUsage(CommandSender sender) {
-        sender.sendMessage(plugin.text().parse("&6LuckTAB &7— Commands:"));
-        sender.sendMessage(plugin.text().parse("&f/lucktab reload &7— Reload configuration"));
-        sender.sendMessage(plugin.text().parse("&f/lucktab migrate to-luckperms &7— Push prefixes to LuckPerms"));
-        sender.sendMessage(plugin.text().parse("&f/lucktab migrate from-luckperms &7— Pull prefixes from LuckPerms"));
+        sender.sendMessage(plugin.text().parse("&6LuckTAB &7- Commands:"));
+        sender.sendMessage(plugin.text().parse("&f/lucktab reload &7- Reload configuration"));
+        sender.sendMessage(plugin.text().parse("&f/lucktab migrate to-luckperms &7- Push prefixes to LuckPerms"));
+        sender.sendMessage(plugin.text().parse("&f/lucktab migrate from-luckperms &7- Pull prefixes from LuckPerms"));
     }
 }
