@@ -9,12 +9,10 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
-/** Sets a joining player up and cleans up after they leave. */
 public final class PlayerConnectionListener implements Listener {
 
-    /** Ticks to wait after join so other plugins can finish their own setup. */
     private static final long JOIN_DELAY_TICKS = 5L;
-    /** Ticks to wait after quit so the player is really gone from the player list. */
+
     private static final long QUIT_DELAY_TICKS = 1L;
 
     private final LuckTAB plugin;

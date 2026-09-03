@@ -7,17 +7,12 @@ import java.util.regex.Pattern;
 import de.empireblocks.luckTAB.rank.RankEntry;
 import de.empireblocks.luckTAB.rank.RankRegistry;
 import me.clip.placeholderapi.PlaceholderAPI;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 
-/**
- * Turns configured strings into finished text: placeholders, animated gradients,
- * hex colors and finally either an Adventure {@link Component} or a legacy string.
- */
+// Bukkit API only: Spigot does not ship Adventure. Component output lives in PaperText.
 public final class TextRenderer {
 
     private static final Pattern GRADIENT_PATTERN =
@@ -25,26 +20,7 @@ public final class TextRenderer {
     private static final Pattern HEX_PATTERN = Pattern.compile("&#([A-Fa-f0-9]{6})");
     private static final Pattern FORMAT_PATTERN = Pattern.compile("&([k-orK-OR])");
 
-    /** How far the gradient animation advances per animation tick. */
     private static final float GRADIENT_STEP = 0.03F;
-
-    /** Reads config text, where colors are written with {@code &}. */
-    private final LegacyComponentSerializer legacy = LegacyComponentSerializer.builder()
-            .character('&')
-            .hexColors()
-            .useUnusualXRepeatedCharacterHexFormat()
-            .build();
-
-    /**
-     * Writes text for APIs that still take legacy strings, such as
-     * {@link org.bukkit.scoreboard.Team#setPrefix(String)}. Those expect section signs;
-     * serializing with {@code &} makes the client print the codes verbatim.
-     */
-    private final LegacyComponentSerializer section = LegacyComponentSerializer.builder()
-            .character(LegacyComponentSerializer.SECTION_CHAR)
-            .hexColors()
-            .useUnusualXRepeatedCharacterHexFormat()
-            .build();
 
     private final Plugin plugin;
     private final RankRegistry ranks;
@@ -66,36 +42,23 @@ public final class TextRenderer {
         return gradientOffset;
     }
 
-    // ── Rendering ────────────────────────────────────────────────────────────
-
-    /** Renders a line and returns it as a component (Paper path). */
-    public Component renderLine(String raw, Player player) {
-        if (raw == null) {
-            return Component.empty();
-        }
-        return parse(applyPlaceholders(raw, player));
+    public String renderLine(String raw, Player player) {
+        return raw == null ? "" : parse(applyPlaceholders(raw, player));
     }
 
-    /** Renders a line but keeps the raw color codes, so callers can diff it cheaply. */
     public String renderToString(String raw, Player player) {
         return raw == null ? "" : applyPlaceholders(raw, player);
     }
 
-    /** Renders a line into a legacy string with section signs (Spigot path). */
-    public String renderLegacyLine(String raw, Player player) {
-        return raw == null ? "" : hexToLegacy(applyPlaceholders(raw, player));
-    }
-
-    /** Joins several config lines into one component separated by newlines. */
-    public Component buildComponent(List<String> lines, Player player) {
-        Component result = Component.empty();
+    public String buildMultiline(List<String> lines, Player player) {
+        StringBuilder result = new StringBuilder();
         for (int i = 0; i < lines.size(); i++) {
-            result = result.append(renderLine(lines.get(i), player));
+            result.append(renderLine(lines.get(i), player));
             if (i < lines.size() - 1) {
-                result = result.append(Component.newline());
+                result.append('\n');
             }
         }
-        return result;
+        return result.toString();
     }
 
     private String applyPlaceholders(String raw, Player player) {
@@ -107,8 +70,6 @@ public final class TextRenderer {
         text = rankPlaceholders(text, player);
         return gradient(text, gradientOffset);
     }
-
-    // ── Placeholders ─────────────────────────────────────────────────────────
 
     public String plainPlaceholders(String text, Player player) {
         return text.replace("%player%", player.getName())
@@ -147,22 +108,10 @@ public final class TextRenderer {
         return placeholderApiPresent;
     }
 
-    // ── Colors ───────────────────────────────────────────────────────────────
-
-    /** Deserializes legacy and hex color codes into a component. */
-    public Component parse(String text) {
-        return text != null && !text.isEmpty() ? legacy.deserialize(text) : Component.empty();
+    public String parse(String text) {
+        return hexToLegacy(text);
     }
 
-    /** Converts config text into a section-sign string suitable for team prefixes. */
-    public String legacyStr(String text) {
-        return section.serialize(parse(text));
-    }
-
-    /**
-     * Expands {@code <gradient:#RRGGBB:#RRGGBB>…</gradient>} into per-character hex
-     * codes. The {@code offset} shifts the color wave and drives the animation.
-     */
     public String gradient(String text, float offset) {
         if (text == null) {
             return "";
@@ -227,7 +176,6 @@ public final class TextRenderer {
         return formats.toString();
     }
 
-    /** Converts {@code &#RRGGBB} into the {@code §x§R§R§G§G§B§B} format Spigot understands. */
     public String hexToLegacy(String text) {
         if (text == null) {
             return "";

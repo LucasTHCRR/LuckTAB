@@ -17,12 +17,6 @@ import net.luckperms.api.node.types.InheritanceNode;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 
-/**
- * Holds the configured ranks and resolves which rank a player currently has.
- *
- * <p>Resolved ranks are cached per player so that the display tasks never have to
- * touch the LuckPerms API on the main thread.
- */
 public final class RankRegistry {
 
     private static final String SOURCE_LUCKPERMS = "luckperms";
@@ -40,7 +34,6 @@ public final class RankRegistry {
         this.logger = logger;
     }
 
-    /** Reloads the rank definitions from {@code prefix-source} and {@code prefixes}. */
     public void load(FileConfiguration config) {
         ranks.clear();
         prefixSource = config.getString("prefix-source", "lucktab").toLowerCase();
@@ -65,22 +58,16 @@ public final class RankRegistry {
         return ranks.get(group);
     }
 
-    /** The cached rank of a player, falling back to the lowest configured rank. */
     public RankEntry cached(Player player) {
         RankEntry entry = cache.get(player.getUniqueId());
         return entry != null ? entry : fallback();
     }
 
-    /**
-     * The cached rank, resolved from LuckPerms only if nothing is cached yet.
-     * Used on the async chat thread, where a lookup is acceptable but a miss is rare.
-     */
     public RankEntry cachedOrLookup(Player player) {
         RankEntry entry = cache.get(player.getUniqueId());
         return entry != null ? entry : lookup(player);
     }
 
-    /** Resolves the rank from LuckPerms and stores it in the cache. */
     public void refresh(Player player) {
         RankEntry entry = lookup(player);
         if (entry != null) {
@@ -88,7 +75,6 @@ public final class RankRegistry {
         }
     }
 
-    /** Resolves the rank from LuckPerms without touching the cache. */
     public RankEntry lookup(Player player) {
         User user = luckPerms.getUserManager().getUser(player.getUniqueId());
         if (user == null) {
@@ -125,7 +111,6 @@ public final class RankRegistry {
         return best;
     }
 
-    /** The last configured rank, used when a player matches no configured group. */
     public RankEntry fallback() {
         RankEntry last = null;
         for (RankEntry entry : ranks.values()) {

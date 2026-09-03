@@ -12,13 +12,8 @@ import org.bukkit.entity.Player;
 import org.bukkit.scoreboard.Scoreboard;
 import org.bukkit.scoreboard.Team;
 
-/**
- * Scoreboard teams. They carry the name tag prefix above a player's head and
- * decide the order players appear in inside the tab list.
- */
 public final class TeamDisplay {
 
-    /** Prefix shared by every team this plugin creates. */
     public static final String TEAM_PREFIX = "lt_";
 
     private final TextRenderer text;
@@ -29,15 +24,14 @@ public final class TeamDisplay {
         this.ranks = ranks;
     }
 
-    /** Pushes the current (animated) prefixes onto every online player's board. */
     public void updatePrefixes() {
         Map<String, String[]> rendered = new HashMap<>();
         float offset = text.gradientOffset();
 
         for (RankEntry entry : ranks.ranks()) {
             rendered.put(entry.teamName(), new String[] {
-                    text.legacyStr(text.gradient(entry.prefix(), offset)),
-                    text.legacyStr(text.gradient(entry.suffix(), offset))
+                    text.parse(text.gradient(entry.prefix(), offset)),
+                    text.parse(text.gradient(entry.suffix(), offset))
             });
         }
 
@@ -62,7 +56,6 @@ public final class TeamDisplay {
         }
     }
 
-    /** Rebuilds all teams on the observer's board and sorts every online player into them. */
     public void updateSortingFor(Player observer) {
         Scoreboard board = observer.getScoreboard();
         if (board == null) {
@@ -75,13 +68,6 @@ public final class TeamDisplay {
         }
     }
 
-    /**
-     * Sorts one player into the right team on <em>everyone else's</em> board.
-     *
-     * <p>Without this a joining player would only ever be sorted on their own board:
-     * the players already online keep their existing boards, which never learn about
-     * the newcomer, leaving them without a name tag prefix and unsorted in the tab list.
-     */
     public void assignEverywhere(Player target) {
         for (Player observer : Bukkit.getOnlinePlayers()) {
             Scoreboard board = observer.getScoreboard();
@@ -93,7 +79,6 @@ public final class TeamDisplay {
         }
     }
 
-    /** Creates every configured rank team on the board and refreshes its prefixes. */
     private void ensureTeams(Scoreboard board) {
         float offset = text.gradientOffset();
         for (RankEntry entry : ranks.ranks()) {
@@ -101,12 +86,11 @@ public final class TeamDisplay {
             if (team == null) {
                 team = createTeam(board, entry.teamName());
             }
-            team.setPrefix(text.legacyStr(text.gradient(entry.prefix(), offset)));
-            team.setSuffix(text.legacyStr(text.gradient(entry.suffix(), offset)));
+            team.setPrefix(text.parse(text.gradient(entry.prefix(), offset)));
+            team.setSuffix(text.parse(text.gradient(entry.suffix(), offset)));
         }
     }
 
-    /** Moves a player into the team matching their rank, removing them from the others. */
     public void assignTeam(Scoreboard board, Player target) {
         RankEntry entry = ranks.cached(target);
         if (entry == null) {
@@ -122,7 +106,6 @@ public final class TeamDisplay {
         team.addEntry(target.getName());
     }
 
-    /** Removes a player name from every team this plugin owns on the given board. */
     public void removeEntry(Scoreboard board, String name) {
         for (Team team : new HashSet<>(board.getTeams())) {
             if (team.getName().startsWith(TEAM_PREFIX) && team.hasEntry(name)) {
@@ -131,14 +114,12 @@ public final class TeamDisplay {
         }
     }
 
-    /** Removes a player name from the boards of everyone who is online. */
     public void removeEntryEverywhere(String name) {
         for (Player player : Bukkit.getOnlinePlayers()) {
             removeEntry(player.getScoreboard(), name);
         }
     }
 
-    /** Unregisters every team this plugin owns on the given board. */
     public void unregisterTeams(Scoreboard board) {
         for (Team team : new HashSet<>(board.getTeams())) {
             if (team.getName().startsWith(TEAM_PREFIX)) {

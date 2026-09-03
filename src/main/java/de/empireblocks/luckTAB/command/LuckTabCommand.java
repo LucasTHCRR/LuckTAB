@@ -1,13 +1,19 @@
 package de.empireblocks.luckTAB.command;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
 import de.empireblocks.luckTAB.LuckTAB;
 import de.empireblocks.luckTAB.migration.LuckPermsMigrator;
 import org.bukkit.command.Command;
-import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabExecutor;
 
-/** Handles {@code /lucktab reload} and {@code /lucktab migrate}. */
-public final class LuckTabCommand implements CommandExecutor {
+public final class LuckTabCommand implements TabExecutor {
+
+    private static final List<String> SUB_COMMANDS = List.of("reload", "migrate");
+    private static final List<String> DIRECTIONS = List.of("to-luckperms", "from-luckperms");
 
     private final LuckTAB plugin;
     private final LuckPermsMigrator migrator;
@@ -19,10 +25,7 @@ public final class LuckTabCommand implements CommandExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (!command.getName().equalsIgnoreCase("lucktab")) {
-            return false;
-        }
-        if (!sender.hasPermission("lucktab.reload")) {
+        if (!sender.hasPermission("lucktab.use")) {
             sender.sendMessage(plugin.text().parse("&cYou do not have permission to use this command."));
             return true;
         }
@@ -33,13 +36,46 @@ public final class LuckTabCommand implements CommandExecutor {
         }
 
         if (args.length == 1 && args[0].equalsIgnoreCase("reload")) {
-            plugin.reload();
-            sender.sendMessage(plugin.text().parse("&aLuckTAB configuration reloaded successfully."));
+            reload(sender);
             return true;
         }
 
         sendUsage(sender);
         return true;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
+        if (!sender.hasPermission("lucktab.use")) {
+            return List.of();
+        }
+        if (args.length == 1) {
+            return matching(SUB_COMMANDS, args[0]);
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("migrate")) {
+            return matching(DIRECTIONS, args[1]);
+        }
+        return List.of();
+    }
+
+    private List<String> matching(List<String> options, String typed) {
+        String prefix = typed.toLowerCase(Locale.ROOT);
+        List<String> matches = new ArrayList<>();
+        for (String option : options) {
+            if (option.startsWith(prefix)) {
+                matches.add(option);
+            }
+        }
+        return matches;
+    }
+
+    private void reload(CommandSender sender) {
+        if (!sender.hasPermission("lucktab.reload")) {
+            sender.sendMessage(plugin.text().parse("&cYou do not have permission to use this command."));
+            return;
+        }
+        plugin.reload();
+        sender.sendMessage(plugin.text().parse("&aLuckTAB configuration reloaded successfully."));
     }
 
     private void migrate(CommandSender sender, String direction) {

@@ -4,12 +4,11 @@ import de.empireblocks.luckTAB.rank.RankEntry;
 import de.empireblocks.luckTAB.rank.RankRegistry;
 import de.empireblocks.luckTAB.text.TextRenderer;
 import de.empireblocks.luckTAB.util.Vanish;
-import net.kyori.adventure.text.Component;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 
-/** Header, footer and the per-player display name shown in the tab list. */
+@SuppressWarnings("deprecation")
 public final class TabListDisplay {
 
     private final Plugin plugin;
@@ -22,7 +21,6 @@ public final class TabListDisplay {
         this.ranks = ranks;
     }
 
-    /** Sends the header and footer design for the world the player is currently in. */
     public void updateHeaderFooter(Player player) {
         if (Vanish.isVanished(player)) {
             return;
@@ -46,15 +44,14 @@ public final class TabListDisplay {
             return;
         }
 
-        player.sendPlayerListHeaderAndFooter(
-                text.buildComponent(design.getStringList("header"), player),
-                text.buildComponent(design.getStringList("footer"), player));
+        player.setPlayerListHeaderFooter(
+                text.buildMultiline(design.getStringList("header"), player),
+                text.buildMultiline(design.getStringList("footer"), player));
     }
 
-    /** Applies prefix, name color and suffix to the player's tab list entry. */
     public void updateListName(Player player) {
         if (Vanish.isVanished(player)) {
-            player.playerListName(null);
+            player.setPlayerListName(null);
             return;
         }
 
@@ -69,9 +66,9 @@ public final class TabListDisplay {
                 + player.getName()
                 + text.gradient(entry.suffix(), offset);
 
-        Component name = text.parse(raw);
-        if (!name.equals(player.playerListName())) {
-            player.playerListName(name);
+        String name = text.parse(raw);
+        if (!name.equals(player.getPlayerListName())) {
+            player.setPlayerListName(name);
         }
     }
 }

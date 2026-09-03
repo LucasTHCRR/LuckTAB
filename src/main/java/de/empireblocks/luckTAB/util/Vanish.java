@@ -2,7 +2,6 @@ package de.empireblocks.luckTAB.util;
 
 import org.bukkit.entity.Player;
 
-/** Detects the {@code vanished} metadata set by common vanish plugins. */
 public final class Vanish {
 
     private Vanish() {

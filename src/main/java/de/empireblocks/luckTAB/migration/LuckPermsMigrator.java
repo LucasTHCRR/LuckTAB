@@ -14,14 +14,12 @@ import net.luckperms.api.node.types.WeightNode;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 
-/** Moves prefixes and suffixes between the plugin config and LuckPerms group meta. */
 public final class LuckPermsMigrator {
 
-    /** Weight given to the highest rank; every following rank drops by {@link #WEIGHT_STEP}. */
     private static final int WEIGHT_TOP = 200;
     private static final int WEIGHT_STEP = 10;
     private static final int WEIGHT_MIN = 10;
-    /** Priority used by older versions, cleared alongside the current one. */
+
     private static final int LEGACY_PRIORITY = 100;
 
     private final LuckTAB plugin;
@@ -32,7 +30,6 @@ public final class LuckPermsMigrator {
         this.luckPerms = luckPerms;
     }
 
-    /** Writes the configured prefixes into the matching LuckPerms groups. */
     public void toLuckPerms(CommandSender sender) {
         sender.sendMessage(plugin.text().parse("&6[LuckTAB] &eStarting migration to LuckPerms..."));
 
@@ -81,7 +78,6 @@ public final class LuckPermsMigrator {
                 || ((SuffixNode) node).getPriority() == LEGACY_PRIORITY));
     }
 
-    /** Reads the prefixes of all LuckPerms groups back into the config. */
     public void fromLuckPerms(CommandSender sender) {
         sender.sendMessage(plugin.text().parse("&6[LuckTAB] &eStarting migration from LuckPerms..."));
 

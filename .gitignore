@@ -28,3 +28,6 @@ bin/
 .DS_Store
 Thumbs.db
 *~
+
+# Local analysis output
+graphify-out/

@@ -1,8 +1,8 @@
 package de.empireblocks.luckTAB;
 
 import java.util.HashSet;
-import java.util.Objects;
 import java.util.Set;
+import java.util.logging.Level;
 
 import de.empireblocks.luckTAB.command.LuckTabCommand;
 import de.empireblocks.luckTAB.display.SidebarDisplay;
@@ -21,21 +21,23 @@ import net.luckperms.api.event.EventSubscription;
 import net.luckperms.api.event.user.UserDataRecalculateEvent;
 import org.bstats.bukkit.Metrics;
 import org.bukkit.Bukkit;
+import org.bukkit.command.PluginCommand;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.scoreboard.Score;
 import org.bukkit.scoreboard.Scoreboard;
 
-/** Tab list, name tags, sidebar and chat formatting driven by LuckPerms groups. */
+@SuppressWarnings("deprecation")
 public final class LuckTAB extends JavaPlugin {
 
-    /** Ticks between gradient animation frames. */
     private static final long INTERVAL_ANIMATION = 2L;
-    /** Ticks between rank cache refreshes. */
+
     private static final long INTERVAL_STATIC = 40L;
     private static final int BSTATS_PLUGIN_ID = 32022;
 
     private LuckPerms luckPerms;
     private boolean paper;
+    private boolean componentScores;
 
     private RankRegistry ranks;
     private TextRenderer text;
@@ -50,13 +52,29 @@ public final class LuckTAB extends JavaPlugin {
 
     @Override
     public void onEnable() {
-        paper = detectPaper();
-
         if (Bukkit.getPluginManager().getPlugin("LuckPerms") == null) {
             getLogger().severe("LuckPerms not found! Disabling LuckTAB.");
             Bukkit.getPluginManager().disablePlugin(this);
             return;
         }
+
+        // Throwable, not Exception: a missing server class fails with NoClassDefFoundError. An
+        // aborted onEnable leaves the command registered without its executor, and then every
+        // /lucktab only prints the usage line from plugin.yml.
+        try {
+            setup();
+        } catch (Throwable throwable) {
+            getLogger().log(Level.SEVERE, "LuckTAB failed to start, disabling.", throwable);
+            Bukkit.getPluginManager().disablePlugin(this);
+            return;
+        }
+
+        getLogger().info("LuckTAB enabled successfully.");
+    }
+
+    private void setup() {
+        paper = detectPaper();
+        componentScores = paper && detectComponentScores();
         luckPerms = LuckPermsProvider.get();
 
         boolean placeholderApi = Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null;
@@ -68,22 +86,29 @@ public final class LuckTAB extends JavaPlugin {
         text = new TextRenderer(this, ranks, placeholderApi);
         tabList = new TabListDisplay(this, text, ranks);
         teams = new TeamDisplay(text, ranks);
-        sidebar = new SidebarDisplay(this, text, paper);
+        sidebar = new SidebarDisplay(this, text, componentScores);
         updateChecker = new UpdateChecker(getDescription().getVersion(), getLogger());
 
         saveDefaultConfig();
         ranks.load(getConfig());
 
+        registerCommand();
         subscribeToLuckPerms();
         registerListeners();
-        Objects.requireNonNull(getCommand("lucktab"))
-                .setExecutor(new LuckTabCommand(this, new LuckPermsMigrator(this, luckPerms)));
 
         startTasks();
         new Metrics(this, BSTATS_PLUGIN_ID);
         Bukkit.getScheduler().runTaskAsynchronously(this, updateChecker::check);
+    }
 
-        getLogger().info("LuckTAB enabled successfully.");
+    private void registerCommand() {
+        PluginCommand command = getCommand("lucktab");
+        if (command == null) {
+            throw new IllegalStateException("Command 'lucktab' is not registered in plugin.yml");
+        }
+        LuckTabCommand executor = new LuckTabCommand(this, new LuckPermsMigrator(this, luckPerms));
+        command.setExecutor(executor);
+        command.setTabCompleter(executor);
     }
 
     @Override
@@ -94,8 +119,6 @@ public final class LuckTAB extends JavaPlugin {
             luckPermsSubscription.close();
         }
 
-        // Startup may have aborted before anything was built. Then there is nothing
-        // to restore, and touching scoreboards would clobber other plugins' state.
         if (teams == null || sidebar == null) {
             return;
         }
@@ -103,17 +126,12 @@ public final class LuckTAB extends JavaPlugin {
         unregisterAllTeams();
         for (Player player : Bukkit.getOnlinePlayers()) {
             player.setScoreboard(Bukkit.getScoreboardManager().getMainScoreboard());
-            player.playerListName(null);
+            player.setPlayerListName(null);
         }
 
         getLogger().info("LuckTAB disabled.");
     }
 
-    /**
-     * Removes this plugin's teams from every board it could have touched, including
-     * the main scoreboard. The sidebar can be disabled, in which case sorting runs
-     * on the main board and would otherwise leave teams behind on every reload.
-     */
     private void unregisterAllTeams() {
         Set<Scoreboard> boards = new HashSet<>();
         sidebar.boards().forEach(boards::add);
@@ -130,13 +148,26 @@ public final class LuckTAB extends JavaPlugin {
         }
     }
 
+    // Paper ships Adventure and the async chat event, Spigot ships neither.
     private boolean detectPaper() {
         try {
             Class.forName("io.papermc.paper.event.player.AsyncChatEvent");
+            Class.forName("net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer");
             getLogger().info("Paper detected — full feature set enabled.");
             return true;
         } catch (ClassNotFoundException exception) {
-            getLogger().warning("Running on Spigot — scoreboard lines limited to legacy colors.");
+            getLogger().info("Spigot detected — using legacy color codes.");
+            return false;
+        }
+    }
+
+    // Component scoreboard lines only exist on newer Paper builds.
+    private boolean detectComponentScores() {
+        try {
+            Score.class.getMethod("customName", Class.forName("net.kyori.adventure.text.Component"));
+            return true;
+        } catch (ClassNotFoundException | NoSuchMethodException exception) {
+            getLogger().info("Scoreboard lines fall back to team prefixes on this server version.");
             return false;
         }
     }
@@ -150,7 +181,6 @@ public final class LuckTAB extends JavaPlugin {
         }
     }
 
-    /** Refreshes a player as soon as LuckPerms recalculates their permissions. */
     private void subscribeToLuckPerms() {
         luckPermsSubscription = luckPerms.getEventBus().subscribe(this, UserDataRecalculateEvent.class, event -> {
             Player player = Bukkit.getPlayer(event.getUser().getUniqueId());
@@ -193,7 +223,6 @@ public final class LuckTAB extends JavaPlugin {
         }
     }
 
-    /** Rebuilds sidebar, tab list entry and team assignment for a single player. */
     public void refreshPlayer(Player player) {
         ranks.refresh(player);
         sidebar.update(player);
@@ -203,7 +232,6 @@ public final class LuckTAB extends JavaPlugin {
         teams.assignEverywhere(player);
     }
 
-    /** Reloads the config and rebuilds every cached display. */
     public void reload() {
         reloadConfig();
         ranks.load(getConfig());
@@ -220,8 +248,6 @@ public final class LuckTAB extends JavaPlugin {
             teams.updateSortingFor(player);
         }
     }
-
-    // ── Accessors used by listeners and commands ─────────────────────────────
 
     public RankRegistry ranks() {
         return ranks;

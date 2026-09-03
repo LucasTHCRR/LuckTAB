@@ -8,7 +8,6 @@ import java.util.logging.Logger;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonParser;
 
-/** Asks the Modrinth API whether a newer release than the running one exists. */
 public final class UpdateChecker {
 
     public static final String PROJECT_URL = "https://modrinth.com/project/MzWKBKRk";
@@ -26,7 +25,6 @@ public final class UpdateChecker {
         this.logger = logger;
     }
 
-    /** Blocking, so it must be called off the main thread. */
     public void check() {
         HttpURLConnection connection = null;
         try {
@@ -66,7 +64,6 @@ public final class UpdateChecker {
         logger.warning("Download: " + PROJECT_URL);
     }
 
-    /** The newer version found, or {@code null} if the plugin is up to date. */
     public String availableVersion() {
         return availableVersion;
     }

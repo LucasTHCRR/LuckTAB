@@ -6,16 +6,9 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
 
-/**
- * Formats chat on Spigot, where the format is a {@link String#format} pattern.
- *
- * <p>The message is swapped out for a sentinel first so that a {@code %} inside the
- * rank prefix or a placeholder value can never be mistaken for a format specifier.
- */
-@SuppressWarnings("deprecation") // AsyncPlayerChatEvent is the only chat hook Spigot offers
+@SuppressWarnings("deprecation")
 public final class LegacyChatListener extends ChatFormatter implements Listener {
 
-    /** Contains NUL bytes so it cannot collide with anything a player can type. */
     private static final String MESSAGE_SENTINEL = "\0MSG\0";
 
     public LegacyChatListener(LuckTAB plugin) {

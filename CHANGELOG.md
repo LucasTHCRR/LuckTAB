@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.4-RELEASE
+
+### Fixed
+
+- LuckTAB never started on Spigot. The text renderer, the tab list and the sidebar were
+  written against Adventure and Paper-only methods, and Spigot ships neither, so `onEnable`
+  died with a `NoClassDefFoundError` before the command executor was registered. The command
+  itself stayed registered, which is why `/lucktab reload` and `/lucktab migrate` answered
+  with nothing but the `/lucktab <reload|migrate>` usage line from `plugin.yml` while the
+  tab list, name tags and sidebar stayed empty. Rendering now runs on the Bukkit API with
+  legacy color codes on every server, and the Adventure calls are isolated in a class that
+  is only loaded on Paper.
+- A failing start no longer leaves the plugin half enabled. Spigot keeps a plugin marked as
+  enabled when `onEnable` throws, so the broken state was silent apart from one line in the
+  log. Startup errors now disable the plugin and say so.
+- `/lucktab` required `lucktab.reload` for every subcommand, including the migration and the
+  help output. It checks `lucktab.use` now, and `lucktab.reload` only where it reloads.
+
+### Added
+
+- Tab completion for `/lucktab`, for the subcommands and for the migration directions.
+
 ## 2.2-RELEASE
 
 ### Fixed

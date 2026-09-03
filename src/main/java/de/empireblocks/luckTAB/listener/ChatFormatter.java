@@ -6,7 +6,6 @@ import de.empireblocks.luckTAB.text.TextRenderer;
 import me.clip.placeholderapi.PlaceholderAPI;
 import org.bukkit.entity.Player;
 
-/** Shared chat format handling for the Paper and Spigot chat listeners. */
 abstract class ChatFormatter {
 
     static final String DEFAULT_FORMAT = "%chatPrefix%%playerName% &8» &7%message%";
@@ -21,12 +20,6 @@ abstract class ChatFormatter {
         return plugin.getConfig().getBoolean("useChatFormat", true);
     }
 
-    /**
-     * Builds the chat format with everything but the message itself resolved.
-     *
-     * @param messageToken placeholder put in place of {@code %message%}; the caller
-     *                     replaces it with whatever its chat API expects
-     */
     String buildFormat(Player player, String messageToken) {
         TextRenderer text = plugin.text();
         float offset = text.gradientOffset();
