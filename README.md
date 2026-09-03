@@ -29,6 +29,8 @@ of the chat message and in the sidebar.
 Colors can be legacy codes, hex, or animated gradients that move on their own.
 Header, footer and sidebar can differ per world.
 
+Full documentation is in the [wiki](https://codeberg.org/LucasTHCR/LuckTAB/wiki).
+
 ## Requirements
 
 - Paper or Spigot on Minecraft 1.21+
