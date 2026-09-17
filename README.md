@@ -27,7 +27,8 @@ applies that prefix everywhere at once: above the head, in the tab list, in fron
 of the chat message and in the sidebar.
 
 Colors can be legacy codes, hex, or animated gradients that move on their own.
-Header, footer and sidebar can differ per world.
+Header, footer and sidebar can differ per world and per permission, players can
+switch their sidebar off, and lines that have nothing to say disappear on their own.
 
 Full documentation is in the [wiki](https://codeberg.org/LucasTHCR/LuckTAB/wiki).
 
@@ -37,6 +38,9 @@ Full documentation is in the [wiki](https://codeberg.org/LucasTHCR/LuckTAB/wiki)
 - Java 21
 - [LuckPerms](https://luckperms.net) (required)
 - [PlaceholderAPI](https://www.spigotmc.org/resources/6245/) (optional)
+- [ProtocolLib](https://www.spigotmc.org/resources/1997/) (optional, only for the
+  static info rows in the tab list)
+- EssentialsX, CMI or Purpur (optional, for the AFK tag)
 
 On Paper the sidebar renders through components, so hex and gradients work in every
 line. On Spigot the sidebar falls back to legacy colors; everything else is the same.
@@ -46,10 +50,18 @@ line. On Spigot the sidebar falls back to legacy colors; everything else is the 
 | Command | Description | Permission |
 | --- | --- | --- |
 | `/lucktab reload` | Reload `config.yml` and rebuild every display | `lucktab.reload` |
+| `/lucktab toggle`, `/sidebar`, `/sb` | Show or hide your own sidebar, remembered across rejoins | `lucktab.toggle` |
+| `/lucktab setprefix <group> <prefix>` | Change a rank prefix in game and reload | `lucktab.edit` |
+| `/lucktab setsuffix <group> <suffix>` | Change a rank suffix in game and reload | `lucktab.edit` |
+| `/lucktab benchmark` | What the updates cost, in microseconds per section | `lucktab.benchmark` |
 | `/lucktab migrate to-luckperms` | Write the configured prefixes into LuckPerms groups | `lucktab.migrate` |
 | `/lucktab migrate from-luckperms` | Read the prefixes of all LuckPerms groups back into the config | `lucktab.migrate` |
 
-All permissions default to op.
+All permissions default to op, except `lucktab.toggle`, which everyone has.
+
+`setprefix` and `setsuffix` save `config.yml` through Bukkit, which drops the
+comments in it. The alias of the toggle command is configurable and is registered
+at startup, so changing it needs a restart rather than a reload.
 
 ## Configuration
 
@@ -74,7 +86,28 @@ LuckPerms and only the sort order and name color stay with the config. The two
 typing everything again.
 
 `header-footer` and `scoreboard` each hold a `designs` section. A section named after
-a world is used in that world, everything else falls back to `default`.
+a world is used in that world, everything else falls back to `default`. A design can
+also pick itself by permission, which is what a staff board next to a player board
+needs:
+
+```yaml
+scoreboard:
+  designs:
+    staff:
+      permission: lucktab.staff
+      priority: 10
+      title: "&c&lStaff"
+      lines:
+        - "&7TPS: &f%server_tps_1%"
+```
+
+Lines whose placeholders all come back empty, `0` or `null` are dropped instead of
+leaving a gap, so `&7Clan: &f%clan_name%` is simply not there for a player without a
+clan. Empty spacer lines always stay.
+
+`animations` holds named frame lists, and `%anim_<name>%` prints the current frame
+anywhere a placeholder is allowed. A header and footer design can carry `frames`
+instead of one fixed block and rotate through them.
 
 ### Colors
 
@@ -101,9 +134,17 @@ slowly cycles through its range.
 | `%lucktab_suffix%` | The rank suffix |
 | `%lucktab_color%` | The name color of the rank |
 | `%lucktab_rank_display%` | Prefix, color, group name and suffix in one |
-| `%chatPrefix%` / `%chatSuffix%` / `%playerName%` / `%message%` | Chat format only |
+| `%lucktab_ping_icon%` | Ping symbol from the `ping-icons` section |
+| `%lucktab_afk%` | The AFK tag, empty while the player is active |
+| `%lucktab_badges%` | Badges for every group the player is in |
+| `%anim_<name>%` | Current frame of an animation |
+| `%chatPrefix%` / `%chatSuffix%` / `%chatBadges%` / `%playerName%` / `%message%` | Chat format only |
 
 With PlaceholderAPI installed, its placeholders work in every LuckTAB text as well.
+LuckTAB registers its own expansion in return, so other plugins can read
+`%lucktab_prefix%`, `%lucktab_rank_display%`, `%lucktab_badges%` and the rest; append
+`_plain` for a version without colors. That is also how DiscordSRV picks up the ranks
+for its chat bridge: put the placeholder into the DiscordSRV message format.
 
 ## Building
 
@@ -111,7 +152,7 @@ With PlaceholderAPI installed, its placeholders work in every LuckTAB text as we
 mvn clean package
 ```
 
-The finished jar lands in `target/LuckTAB-2.2-RELEASE.jar`. bStats is shaded and
+The finished jar lands in `target/LuckTAB-2.5-RELEASE.jar`. bStats is shaded and
 relocated into `de.empireblocks.luckTAB.metrics`; paper-api, the LuckPerms API and
 PlaceholderAPI are `provided` and stay out of the jar.
 

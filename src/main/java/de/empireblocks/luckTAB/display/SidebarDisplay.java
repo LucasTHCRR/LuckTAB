@@ -1,3 +1,21 @@
+/*
+ * LuckTAB - LuckPerms-based tablist and sidebar plugin
+ * Copyright (C) 2026  LucasTHCR
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
 package de.empireblocks.luckTAB.display;
 
 import java.util.ArrayList;
@@ -8,6 +26,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import de.empireblocks.luckTAB.text.PaperText;
 import de.empireblocks.luckTAB.text.TextRenderer;
+import de.empireblocks.luckTAB.util.Toggles;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
@@ -30,16 +49,21 @@ public final class SidebarDisplay {
 
     private final Plugin plugin;
     private final TextRenderer text;
+    private final Toggles toggles;
     private final boolean componentScores;
+    private final boolean numberFormats;
 
     private final Map<UUID, Scoreboard> boards = new ConcurrentHashMap<>();
     private final Map<UUID, List<String>> lineKeys = new ConcurrentHashMap<>();
     private final Map<String, String> lineCache = new ConcurrentHashMap<>();
 
-    public SidebarDisplay(Plugin plugin, TextRenderer text, boolean componentScores) {
+    public SidebarDisplay(Plugin plugin, TextRenderer text, Toggles toggles,
+            boolean componentScores, boolean numberFormats) {
         this.plugin = plugin;
         this.text = text;
+        this.toggles = toggles;
         this.componentScores = componentScores;
+        this.numberFormats = numberFormats;
     }
 
     private ConfigurationSection design(Player player) {
@@ -52,35 +76,42 @@ public final class SidebarDisplay {
         if (designs == null) {
             return sidebar;
         }
+        return Designs.select(designs, player);
+    }
 
-        ConfigurationSection world = designs.getConfigurationSection(player.getWorld().getName());
-        return world != null ? world : designs.getConfigurationSection("default");
+    // The board a player's name tags live on. It exists even while the sidebar is switched off,
+    // because the rank teams are registered on it.
+    public Scoreboard board(Player player) {
+        return boards.computeIfAbsent(player.getUniqueId(),
+                id -> Bukkit.getScoreboardManager().getNewScoreboard());
     }
 
     public void update(Player player) {
+        Scoreboard board = board(player);
+
         ConfigurationSection design = design(player);
-        if (design == null) {
+        if (design == null || toggles.hidden(player.getUniqueId())) {
+            hide(board, player);
             return;
         }
 
-        Scoreboard board = boards.computeIfAbsent(player.getUniqueId(),
-                id -> Bukkit.getScoreboardManager().getNewScoreboard());
-
-        List<String> configLines = design.getStringList("lines");
+        List<String> configLines = visibleLines(design, player);
         int total = configLines.size();
         String sid = shortId(player.getUniqueId());
 
         Objective objective = objective(board, design, player, total, sid);
         List<String> keys = keys(player.getUniqueId(), total, sid);
+        List<String> numbers = design.getStringList("numbers");
 
         for (int i = 0; i < total; i++) {
             String key = keys.get(i);
             Score score = objective.getScore(key);
             score.setScore(total - i);
+            applyNumberFormat(score, numbers, i);
             if (componentScores) {
-                updateComponentLine(score, key, configLines.get(i), player);
+                updateComponentLine(score, key, configLines.get(i));
             } else {
-                updateLegacyLine(board, key, sid, i, configLines.get(i), player);
+                updateLegacyLine(board, key, sid, i, configLines.get(i));
             }
         }
 
@@ -88,23 +119,71 @@ public final class SidebarDisplay {
         player.setScoreboard(board);
     }
 
+    // Conditional lines: a line that carries a placeholder and renders to nothing, to a zero or to
+    // "null" is dropped entirely instead of leaving a gap. Lines without a placeholder - the empty
+    // spacer rows - always stay.
+    private List<String> visibleLines(ConfigurationSection design, Player player) {
+        boolean hideEmpty = design.getBoolean("hide-empty-lines",
+                plugin.getConfig().getBoolean("scoreboard.hide-empty-lines", true));
+
+        List<String> rendered = new ArrayList<>();
+        for (String raw : design.getStringList("lines")) {
+            String line = text.renderLine(raw, player);
+            if (hideEmpty && text.allPlaceholdersBlank(raw, player)) {
+                continue;
+            }
+            rendered.add(line);
+        }
+        return rendered;
+    }
+
+    private void hide(Scoreboard board, Player player) {
+        Objective objective = board.getObjective(OBJECTIVE_NAME);
+        if (objective != null) {
+            objective.unregister();
+        }
+        lineKeys.remove(player.getUniqueId());
+        String sid = shortId(player.getUniqueId());
+        lineCache.entrySet().removeIf(entry -> entry.getKey().contains(sid));
+        player.setScoreboard(board);
+    }
+
+    private void applyNumberFormat(Score score, List<String> numbers, int index) {
+        if (!numberFormats) {
+            return;
+        }
+        if (index < numbers.size()) {
+            PaperText.fixedNumber(score, text.parse(numbers.get(index)));
+        } else {
+            PaperText.blankNumber(score);
+        }
+    }
+
     private Objective objective(Scoreboard board, ConfigurationSection design, Player player, int total, String sid) {
         String title = text.renderLine(design.getString("title", "&6&lServer"), player);
 
         Objective objective = board.getObjective(OBJECTIVE_NAME);
-        if (objective != null) {
+        if (objective == null) {
+            objective = board.registerNewObjective(OBJECTIVE_NAME, Criteria.DUMMY, title, RenderType.INTEGER);
+            objective.setDisplaySlot(DisplaySlot.SIDEBAR);
+            if (!componentScores) {
+                for (int i = 0; i < total; i++) {
+                    objective.getScore(lineKey(sid, i)).setScore(total - i);
+                }
+            }
+        } else {
             objective.setDisplayName(title);
-            return objective;
         }
 
-        objective = board.registerNewObjective(OBJECTIVE_NAME, Criteria.DUMMY, title, RenderType.INTEGER);
-        objective.setDisplaySlot(DisplaySlot.SIDEBAR);
-        if (!componentScores) {
-            for (int i = 0; i < total; i++) {
-                objective.getScore(lineKey(sid, i)).setScore(total - i);
-            }
+        if (numberFormats && hideNumbers(design)) {
+            PaperText.hideNumbers(objective);
         }
         return objective;
+    }
+
+    private boolean hideNumbers(ConfigurationSection design) {
+        return design.getBoolean("hide-numbers",
+                plugin.getConfig().getBoolean("scoreboard.hide-numbers", true));
     }
 
     private List<String> keys(UUID uuid, int total, String sid) {
@@ -122,17 +201,15 @@ public final class SidebarDisplay {
         return keys;
     }
 
-    private void updateComponentLine(Score score, String key, String raw, Player player) {
-        String rendered = text.renderToString(raw, player);
+    private void updateComponentLine(Score score, String key, String rendered) {
         if (rendered.equals(lineCache.get(key))) {
             return;
         }
         lineCache.put(key, rendered);
-        PaperText.scoreName(score, text.parse(rendered));
+        PaperText.scoreName(score, rendered);
     }
 
-    private void updateLegacyLine(Scoreboard board, String key, String sid, int index, String raw, Player player) {
-        String rendered = text.renderLine(raw, player);
+    private void updateLegacyLine(Scoreboard board, String key, String sid, int index, String rendered) {
         if (rendered.equals(lineCache.get(key))) {
             return;
         }
@@ -144,10 +221,11 @@ public final class SidebarDisplay {
             team = board.registerNewTeam(teamId);
         }
 
-        if (rendered.length() > LEGACY_PREFIX_LIMIT) {
-            rendered = rendered.substring(0, LEGACY_PREFIX_LIMIT);
+        String prefix = rendered;
+        if (prefix.length() > LEGACY_PREFIX_LIMIT) {
+            prefix = prefix.substring(0, LEGACY_PREFIX_LIMIT);
         }
-        team.setPrefix(rendered);
+        team.setPrefix(prefix);
         team.setSuffix("");
         if (!team.hasEntry(key)) {
             team.addEntry(key);

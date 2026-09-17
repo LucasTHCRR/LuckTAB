@@ -11,23 +11,33 @@ depend:
 
 softdepend:
   - PlaceholderAPI
+  - ProtocolLib
+  - Essentials
+  - CMI
+  - DiscordSRV
 
 commands:
   lucktab:
     description: LuckTAB management command
-    usage: /lucktab <reload|migrate>
+    usage: /lucktab <reload|toggle|setprefix|setsuffix|benchmark|migrate>
     permission: lucktab.use
 
 permissions:
   lucktab.use:
-    description: Allows using /lucktab
-    default: op
+    description: Allows using /lucktab - every subcommand checks its own permission on top
+    default: true
   lucktab.reload:
     description: Allows reloading the LuckTAB configuration
     default: op
   lucktab.migrate:
     description: Allows migrating prefixes between LuckTAB and LuckPerms
     default: op
-  lucktab.info:
-    description: Allows using /lucktab info
+  lucktab.toggle:
+    description: Allows showing and hiding the own scoreboard
+    default: true
+  lucktab.edit:
+    description: Allows changing rank prefixes and suffixes in game
+    default: op
+  lucktab.benchmark:
+    description: Allows using /lucktab benchmark
     default: op

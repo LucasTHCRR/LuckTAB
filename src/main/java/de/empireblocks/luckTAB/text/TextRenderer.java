@@ -1,14 +1,36 @@
+/*
+ * LuckTAB - LuckPerms-based tablist and sidebar plugin
+ * Copyright (C) 2026  LucasTHCR
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
 package de.empireblocks.luckTAB.text;
 
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import de.empireblocks.luckTAB.rank.RankEntry;
 import de.empireblocks.luckTAB.rank.RankRegistry;
+import de.empireblocks.luckTAB.util.Afk;
 import me.clip.placeholderapi.PlaceholderAPI;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 
@@ -21,12 +43,16 @@ public final class TextRenderer {
     private static final Pattern FORMAT_PATTERN = Pattern.compile("&([k-orK-OR])");
 
     private static final float GRADIENT_STEP = 0.03F;
+    private static final Pattern PLACEHOLDER_PATTERN = Pattern.compile("[%{][A-Za-z0-9_]+[%}]");
 
     private final Plugin plugin;
     private final RankRegistry ranks;
     private final boolean placeholderApiPresent;
 
+    private final Animations animations = new Animations();
+
     private volatile float gradientOffset = 0.0F;
+    private volatile long tick;
 
     public TextRenderer(Plugin plugin, RankRegistry ranks, boolean placeholderApiPresent) {
         this.plugin = plugin;
@@ -36,6 +62,22 @@ public final class TextRenderer {
 
     public void advanceGradient() {
         gradientOffset = (gradientOffset + GRADIENT_STEP) % 1.0F;
+    }
+
+    public void advanceTick(long ticks) {
+        tick += ticks;
+    }
+
+    public long tick() {
+        return tick;
+    }
+
+    public Animations animations() {
+        return animations;
+    }
+
+    public void reload() {
+        animations.load(plugin.getConfig());
     }
 
     public float gradientOffset() {
@@ -62,7 +104,8 @@ public final class TextRenderer {
     }
 
     private String applyPlaceholders(String raw, Player player) {
-        String text = plainPlaceholders(raw, player);
+        String text = animations.apply(raw, tick);
+        text = plainPlaceholders(text, player);
         text = pingColorPlaceholder(text, player);
         if (placeholderApiPresent) {
             text = PlaceholderAPI.setPlaceholders(player, text);
@@ -72,11 +115,87 @@ public final class TextRenderer {
     }
 
     public String plainPlaceholders(String text, Player player) {
-        return text.replace("%player%", player.getName())
+        String result = text.replace("%player%", player.getName())
                 .replace("%world%", player.getWorld().getName())
                 .replace("%server_online%", String.valueOf(Bukkit.getOnlinePlayers().size()))
                 .replace("%server_max_players%", String.valueOf(Bukkit.getMaxPlayers()))
                 .replace("%player_ping%", String.valueOf(player.getPing()));
+
+        if (result.contains("%lucktab_ping_icon%")) {
+            result = result.replace("%lucktab_ping_icon%", pingIcon(player.getPing()));
+        }
+        if (result.contains("%lucktab_afk%")) {
+            result = result.replace("%lucktab_afk%", Afk.isAfk(player) ? afkTag() : "");
+        }
+        if (result.contains("%lucktab_badges%")) {
+            result = result.replace("%lucktab_badges%", ranks.badges(player));
+        }
+        return result;
+    }
+
+    public String afkTag() {
+        return plugin.getConfig().getString("afk.tag", "&7[AFK] ");
+    }
+
+    // Highest configured threshold that is still at or above the ping wins, so the icons read
+    // top-down from "best connection" to "worst".
+    public String pingIcon(int ping) {
+        ConfigurationSection icons = plugin.getConfig().getConfigurationSection("ping-icons");
+        if (icons == null) {
+            return "";
+        }
+
+        Map<Integer, String> sorted = new TreeMap<>();
+        for (String key : icons.getKeys(false)) {
+            try {
+                sorted.put(Integer.parseInt(key), icons.getString(key, ""));
+            } catch (NumberFormatException exception) {
+                plugin.getLogger().warning("Ignoring non-numeric ping-icons key: " + key);
+            }
+        }
+
+        String icon = "";
+        for (Map.Entry<Integer, String> entry : sorted.entrySet()) {
+            icon = entry.getValue();
+            if (ping <= entry.getKey()) {
+                return icon;
+            }
+        }
+        return icon;
+    }
+
+    // A line counts as empty when nothing but formatting is left, or when the only value it
+    // carries is a zero or the literal "null" that a placeholder returned.
+    public static boolean isBlankValue(String rendered) {
+        if (rendered == null) {
+            return true;
+        }
+        String plain = ChatColor.stripColor(ChatColor.translateAlternateColorCodes('&', rendered)).trim();
+        return plain.isEmpty() || plain.equals("0") || plain.equalsIgnoreCase("null");
+    }
+
+    public static boolean hasPlaceholder(String raw) {
+        return raw != null && PLACEHOLDER_PATTERN.matcher(raw).find();
+    }
+
+    // True when the line carries placeholders and every one of them renders to nothing, a zero or
+    // "null". Each placeholder is rendered on its own, so that "Clan: %clan_name%" disappears for
+    // a player without a clan instead of leaving a stray "Clan:" behind. A line that still has one
+    // placeholder with a value - "Ping: %player_ping% | Clan: %clan_name%" - stays.
+    public boolean allPlaceholdersBlank(String raw, Player player) {
+        if (raw == null) {
+            return false;
+        }
+
+        Matcher matcher = PLACEHOLDER_PATTERN.matcher(raw);
+        boolean found = false;
+        while (matcher.find()) {
+            found = true;
+            if (!isBlankValue(renderLine(matcher.group(), player))) {
+                return false;
+            }
+        }
+        return found;
     }
 
     public String pingColorPlaceholder(String text, Player player) {

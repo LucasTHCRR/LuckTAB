@@ -1,7 +1,27 @@
+/*
+ * LuckTAB - LuckPerms-based tablist and sidebar plugin
+ * Copyright (C) 2026  LucasTHCR
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
 package de.empireblocks.luckTAB.rank;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.HashSet;
 import java.util.Set;
@@ -21,12 +41,16 @@ public final class RankRegistry {
 
     private static final String SOURCE_LUCKPERMS = "luckperms";
     private static final int PREFIX_ENTRY_PARTS = 4;
+    private static final int BADGE_ENTRY_PARTS = 2;
 
     private final LuckPerms luckPerms;
     private final Logger logger;
 
     private final Map<String, RankEntry> ranks = new LinkedHashMap<>();
+    private final Map<String, String> badges = new LinkedHashMap<>();
     private final Map<UUID, RankEntry> cache = new ConcurrentHashMap<>();
+    private final Map<UUID, List<String>> groupCache = new ConcurrentHashMap<>();
+    private volatile String badgeSeparator = "";
     private volatile String prefixSource = "lucktab";
 
     public RankRegistry(LuckPerms luckPerms, Logger logger) {
@@ -36,6 +60,7 @@ public final class RankRegistry {
 
     public void load(FileConfiguration config) {
         ranks.clear();
+        badges.clear();
         prefixSource = config.getString("prefix-source", "lucktab").toLowerCase();
 
         int order = 0;
@@ -48,6 +73,58 @@ public final class RankRegistry {
             ranks.put(parts[0].trim(),
                     new RankEntry(parts[0].trim(), parts[1].trim(), parts[2].trim(), parts[3].trim(), order++));
         }
+
+        badgeSeparator = config.getString("badges.separator", "");
+        for (String entry : config.getStringList("badges.groups")) {
+            String[] parts = entry.split(";", BADGE_ENTRY_PARTS);
+            if (parts.length < BADGE_ENTRY_PARTS) {
+                logger.warning("Malformed badge entry (expected group;badge): " + entry);
+                continue;
+            }
+            badges.put(parts[0].trim(), parts[1].trim());
+        }
+    }
+
+    // Badges for every group a player is in, in the order they are listed in the config, so that
+    // a player with more than one group shows all of them and not just the primary one.
+    public String badges(Player player) {
+        if (badges.isEmpty()) {
+            return "";
+        }
+
+        List<String> groups = groupCache.get(player.getUniqueId());
+        if (groups == null) {
+            groups = groupsOf(player);
+        }
+
+        StringBuilder result = new StringBuilder();
+        for (Map.Entry<String, String> badge : badges.entrySet()) {
+            if (!groups.contains(badge.getKey())) {
+                continue;
+            }
+            if (result.length() > 0) {
+                result.append(badgeSeparator);
+            }
+            result.append(badge.getValue());
+        }
+        return result.toString();
+    }
+
+    public List<String> groupsOf(Player player) {
+        User user = luckPerms.getUserManager().getUser(player.getUniqueId());
+        if (user == null) {
+            return List.of();
+        }
+
+        List<String> groups = new ArrayList<>();
+        groups.add(user.getPrimaryGroup());
+        for (InheritanceNode node : user.getNodes(NodeType.INHERITANCE)) {
+            if (!groups.contains(node.getGroupName())) {
+                groups.add(node.getGroupName());
+            }
+        }
+        groupCache.put(player.getUniqueId(), groups);
+        return groups;
     }
 
     public Collection<RankEntry> ranks() {
@@ -81,11 +158,7 @@ public final class RankRegistry {
             return fallback();
         }
 
-        Set<String> groups = new HashSet<>();
-        groups.add(user.getPrimaryGroup());
-        for (InheritanceNode node : user.getNodes(NodeType.INHERITANCE)) {
-            groups.add(node.getGroupName());
-        }
+        Set<String> groups = new HashSet<>(groupsOf(player));
 
         RankEntry best = highestOf(groups);
         if (best == null) {
@@ -121,9 +194,11 @@ public final class RankRegistry {
 
     public void forget(UUID uuid) {
         cache.remove(uuid);
+        groupCache.remove(uuid);
     }
 
     public void clearCache() {
         cache.clear();
+        groupCache.clear();
     }
 }
