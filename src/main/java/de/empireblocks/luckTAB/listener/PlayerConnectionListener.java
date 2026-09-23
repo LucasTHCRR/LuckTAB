@@ -49,7 +49,7 @@ public final class PlayerConnectionListener implements Listener {
             player.sendMessage(plugin.text().parse("&6[LuckTAB] &eDownload: &f" + UpdateChecker.PROJECT_URL));
         }
 
-        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+        plugin.scheduler().runAtEntityLater(player, () -> {
             if (player.isOnline()) {
                 plugin.refreshPlayer(player);
             }
@@ -64,6 +64,8 @@ public final class PlayerConnectionListener implements Listener {
         plugin.sidebar().forget(player.getUniqueId());
         plugin.ranks().forget(player.getUniqueId());
 
-        Bukkit.getScheduler().runTaskLater(plugin, () -> plugin.teams().removeEntryEverywhere(name), QUIT_DELAY_TICKS);
+        if (plugin.scoreboards()) {
+            Bukkit.getScheduler().runTaskLater(plugin, () -> plugin.teams().removeEntryEverywhere(name), QUIT_DELAY_TICKS);
+        }
     }
 }

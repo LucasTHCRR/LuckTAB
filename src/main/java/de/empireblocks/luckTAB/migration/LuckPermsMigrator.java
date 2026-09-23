@@ -100,7 +100,7 @@ public final class LuckPermsMigrator {
         sender.sendMessage(plugin.text().parse("&6[LuckTAB] &eStarting migration from LuckPerms..."));
 
         luckPerms.getGroupManager().loadAllGroups()
-                .thenRun(() -> Bukkit.getScheduler().runTask(plugin, () -> importGroups(sender)));
+                .thenRun(() -> plugin.scheduler().runGlobal(() -> importGroups(sender)));
     }
 
     private void importGroups(CommandSender sender) {

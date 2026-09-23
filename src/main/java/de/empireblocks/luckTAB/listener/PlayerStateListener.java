@@ -38,7 +38,7 @@ public final class PlayerStateListener implements Listener {
 
     @EventHandler
     public void onSneak(PlayerToggleSneakEvent event) {
-        if (!plugin.getConfig().getBoolean("nametags.hide-on-sneak", false)) {
+        if (!plugin.scoreboards() || !plugin.getConfig().getBoolean("nametags.hide-on-sneak", false)) {
             return;
         }
 

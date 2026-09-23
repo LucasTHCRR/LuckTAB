@@ -174,7 +174,7 @@ abstract class ChatFormatter {
 
         float volume = (float) chat.getDouble("mentions.volume", 1.0D);
         float pitch = (float) chat.getDouble("mentions.pitch", 1.0D);
-        Bukkit.getScheduler().runTask(plugin, () -> playSound(target, sound, volume, pitch));
+        plugin.scheduler().runAtEntity(target, () -> playSound(target, sound, volume, pitch));
     }
 
     @SuppressWarnings("deprecation")

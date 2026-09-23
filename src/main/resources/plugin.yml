@@ -5,6 +5,7 @@ api-version: '1.21'
 author: LucasTHCR
 website: https://dc.gg/paperstream
 load: POSTWORLD
+folia-supported: true
 
 depend:
   - LuckPerms

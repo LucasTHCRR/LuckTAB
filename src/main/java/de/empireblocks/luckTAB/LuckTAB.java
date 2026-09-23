@@ -22,6 +22,7 @@ import java.lang.reflect.Field;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 
 import de.empireblocks.luckTAB.command.LuckTabCommand;
@@ -42,6 +43,7 @@ import de.empireblocks.luckTAB.text.TextRenderer;
 import de.empireblocks.luckTAB.update.UpdateChecker;
 import de.empireblocks.luckTAB.util.Afk;
 import de.empireblocks.luckTAB.util.Benchmark;
+import de.empireblocks.luckTAB.util.SchedulerAdapter;
 import de.empireblocks.luckTAB.util.Toggles;
 import net.luckperms.api.LuckPerms;
 import net.luckperms.api.LuckPermsProvider;
@@ -70,6 +72,8 @@ public final class LuckTAB extends JavaPlugin {
     private boolean componentScores;
     private boolean numberFormats;
     private boolean protocolLib;
+    // Folia refuses per-player scoreboards, so sidebar, name tags and below-name stay off there.
+    private boolean scoreboards;
 
     private RankRegistry ranks;
     private TextRenderer text;
@@ -81,9 +85,10 @@ public final class LuckTAB extends JavaPlugin {
     private UpdateChecker updateChecker;
     private Toggles toggles;
     private Benchmark benchmark;
+    private SchedulerAdapter scheduler;
 
-    private int animationTaskId = -1;
-    private int staticTaskId = -1;
+    private SchedulerAdapter.Task animationTask;
+    private SchedulerAdapter.Task staticTask;
     private EventSubscription<?> luckPermsSubscription;
 
     @Override
@@ -109,6 +114,13 @@ public final class LuckTAB extends JavaPlugin {
     }
 
     private void setup() {
+        scheduler = new SchedulerAdapter(this);
+        scoreboards = !scheduler.isFolia();
+        if (!scoreboards) {
+            getLogger().warning("Folia detected - Folia has no per-player scoreboards, so the sidebar,"
+                    + " name tags, tab sorting and below-name are disabled. Tab list names,"
+                    + " header/footer and chat format stay active.");
+        }
         paper = detectPaper();
         componentScores = paper && detectComponentScores();
         numberFormats = paper && detectNumberFormats();
@@ -133,7 +145,7 @@ public final class LuckTAB extends JavaPlugin {
         sidebar = new SidebarDisplay(this, text, toggles, componentScores, numberFormats);
         belowName = new BelowNameDisplay(this, text);
         updateChecker = new UpdateChecker(getDescription().getVersion(), getLogger());
-        if (protocolLib) {
+        if (protocolLib && scoreboards) {
             fakeEntries = new FakeTabEntries(this, text);
         }
 
@@ -148,8 +160,11 @@ public final class LuckTAB extends JavaPlugin {
         registerListeners();
 
         startTasks();
-        new Metrics(this, BSTATS_PLUGIN_ID);
-        Bukkit.getScheduler().runTaskAsynchronously(this, updateChecker::check);
+        // bStats submits through Bukkit.getScheduler(), which Folia does not have.
+        if (!scheduler.isFolia()) {
+            new Metrics(this, BSTATS_PLUGIN_ID);
+        }
+        scheduler.runAsync(updateChecker::check);
     }
 
     private void registerCommand() {
@@ -165,7 +180,7 @@ public final class LuckTAB extends JavaPlugin {
     // The toggle alias is whatever the config calls it, so it cannot come from plugin.yml. It is
     // registered once at startup: the command map has no reliable way to drop a command again.
     private void registerToggleAlias() {
-        if (!getConfig().getBoolean("scoreboard.toggle-enabled", true)) {
+        if (!scoreboards || !getConfig().getBoolean("scoreboard.toggle-enabled", true)) {
             return;
         }
 
@@ -214,7 +229,8 @@ public final class LuckTAB extends JavaPlugin {
             toggles.save();
         }
 
-        if (teams == null || sidebar == null) {
+        // Folia has no scoreboards to reset, and at shutdown no thread owns the players anymore.
+        if (teams == null || sidebar == null || !scoreboards) {
             return;
         }
 
@@ -251,7 +267,7 @@ public final class LuckTAB extends JavaPlugin {
         try {
             Class.forName("io.papermc.paper.event.player.AsyncChatEvent");
             Class.forName("net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer");
-            getLogger().info("Paper detected - full feature set enabled.");
+            getLogger().info(scoreboards ? "Paper detected - full feature set enabled." : "Paper API detected.");
             return true;
         } catch (ClassNotFoundException exception) {
             getLogger().info("Spigot detected - using legacy color codes.");
@@ -312,14 +328,19 @@ public final class LuckTAB extends JavaPlugin {
                 return;
             }
             ranks.refresh(player);
-            Bukkit.getScheduler().runTask(this, () -> refreshPlayer(player));
+            scheduler.runAtEntity(player, () -> refreshPlayer(player));
         });
     }
 
     private void startTasks() {
         cancelTasks();
 
-        animationTaskId = Bukkit.getScheduler().scheduleSyncRepeatingTask(this, () -> {
+        if (!scoreboards) {
+            startFoliaTasks();
+            return;
+        }
+
+        animationTask = scheduler.globalTimer(() -> {
             text.advanceGradient();
             text.advanceTick(INTERVAL_ANIMATION);
 
@@ -342,7 +363,7 @@ public final class LuckTAB extends JavaPlugin {
             benchmark.record("name-tags", System.nanoTime() - afterSidebar);
         }, INTERVAL_ANIMATION, INTERVAL_ANIMATION);
 
-        staticTaskId = Bukkit.getScheduler().scheduleSyncRepeatingTask(this, () -> {
+        staticTask = scheduler.globalTimer(() -> {
             long start = System.nanoTime();
             for (Player player : Bukkit.getOnlinePlayers()) {
                 ranks.refresh(player);
@@ -361,19 +382,60 @@ public final class LuckTAB extends JavaPlugin {
         }, INTERVAL_STATIC, INTERVAL_STATIC);
     }
 
+    // On Folia a player may only be touched from the region thread that owns them, so the global
+    // tick advances the animation and hands each player's update to that player's own scheduler.
+    private void startFoliaTasks() {
+        animationTask = scheduler.globalTimer(() -> {
+            text.advanceGradient();
+            text.advanceTick(INTERVAL_ANIMATION);
+            for (Player player : Bukkit.getOnlinePlayers()) {
+                scheduler.runAtEntity(player, () -> {
+                    long start = System.nanoTime();
+                    tabList.updateListName(player);
+                    tabList.updateHeaderFooter(player);
+                    benchmark.record("tab-list", System.nanoTime() - start);
+                });
+            }
+        }, INTERVAL_ANIMATION, INTERVAL_ANIMATION);
+
+        staticTask = scheduler.globalTimer(() -> {
+            long start = System.nanoTime();
+            for (Player player : Bukkit.getOnlinePlayers()) {
+                ranks.refresh(player);
+            }
+            benchmark.record("periodic", System.nanoTime() - start);
+        }, INTERVAL_STATIC, INTERVAL_STATIC);
+    }
+
     private void cancelTasks() {
-        if (animationTaskId != -1) {
-            Bukkit.getScheduler().cancelTask(animationTaskId);
-            animationTaskId = -1;
+        if (animationTask != null) {
+            animationTask.cancel();
+            animationTask = null;
         }
-        if (staticTaskId != -1) {
-            Bukkit.getScheduler().cancelTask(staticTaskId);
-            staticTaskId = -1;
+        if (staticTask != null) {
+            staticTask.cancel();
+            staticTask = null;
+        }
+    }
+
+    // Inline on a classic server; on Folia each player goes to the thread that owns them.
+    public void forEachPlayer(Consumer<Player> action) {
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (scheduler.isFolia()) {
+                scheduler.runAtEntity(player, () -> action.accept(player));
+            } else {
+                action.accept(player);
+            }
         }
     }
 
     public void refreshPlayer(Player player) {
         ranks.refresh(player);
+        if (!scoreboards) {
+            tabList.updateHeaderFooter(player);
+            tabList.updateListName(player);
+            return;
+        }
         sidebar.update(player);
         tabList.updateHeaderFooter(player);
         tabList.updateListName(player);
@@ -388,6 +450,10 @@ public final class LuckTAB extends JavaPlugin {
     }
 
     public void toggleSidebar(Player player) {
+        if (!scoreboards) {
+            player.sendMessage(text.parse("&cThe scoreboard is not available on Folia."));
+            return;
+        }
         boolean visible = toggles.toggle(player.getUniqueId());
         toggles.save();
         sidebar.update(player);
@@ -402,6 +468,12 @@ public final class LuckTAB extends JavaPlugin {
         text.reload();
         Afk.resolve();
         startTasks();
+
+        if (!scoreboards) {
+            ranks.clearCache();
+            forEachPlayer(this::refreshPlayer);
+            return;
+        }
 
         unregisterAllTeams();
         sidebar.clearCaches();
@@ -455,5 +527,13 @@ public final class LuckTAB extends JavaPlugin {
 
     public boolean isPaper() {
         return paper;
+    }
+
+    public boolean scoreboards() {
+        return scoreboards;
+    }
+
+    public SchedulerAdapter scheduler() {
+        return scheduler;
     }
 }

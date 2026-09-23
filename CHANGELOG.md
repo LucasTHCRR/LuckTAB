@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.6-BETA
+
+### Added
+
+- Folia support, with a reduced feature set. Folia does not allow a scoreboard per player, and
+  the sidebar, name tags, tab sorting and below-name are all built on one. On Folia LuckTAB
+  therefore runs tab list names, header and footer, ping icons and the chat format, and switches
+  the rest off. The console says so at startup, and `/lucktab toggle` tells the player instead
+  of failing. Paper, Purpur and Spigot keep the full feature set, nothing changes there.
+
+### Changed
+
+- All scheduling goes through one adapter that uses the global, entity and async schedulers on
+  Folia and the Bukkit scheduler everywhere else. On Folia every player is updated on the thread
+  that owns them.
+- bStats is not started on Folia, because it schedules through the Bukkit scheduler.
+
 ## 2.5-RELEASE
 
 ### Added
