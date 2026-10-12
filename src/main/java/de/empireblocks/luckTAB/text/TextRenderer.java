@@ -19,6 +19,7 @@
 package de.empireblocks.luckTAB.text;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.regex.Matcher;
@@ -121,6 +122,9 @@ public final class TextRenderer {
                 .replace("%server_max_players%", String.valueOf(Bukkit.getMaxPlayers()))
                 .replace("%player_ping%", String.valueOf(player.getPing()));
 
+        if (result.contains("%lucktab_tps") || result.contains("%lucktab_mspt%")) {
+            result = serverLoadPlaceholders(result);
+        }
         if (result.contains("%lucktab_ping_icon%")) {
             result = result.replace("%lucktab_ping_icon%", pingIcon(player.getPing()));
         }
@@ -196,6 +200,35 @@ public final class TextRenderer {
             }
         }
         return found;
+    }
+
+    // TPS and MSPT come from Paper. On Spigot the methods do not exist, and the placeholders
+    // render as "-" instead of breaking the line.
+    public String serverLoadPlaceholders(String text) {
+        double tps = tps();
+        double mspt = mspt();
+        String tpsText = tps < 0 ? "-" : String.format(Locale.ROOT, "%.1f", Math.min(tps, 20.0));
+        String msptText = mspt < 0 ? "-" : String.format(Locale.ROOT, "%.1f", mspt);
+        String tpsColor = tps < 0 ? "&7" : (tps >= 19.0 ? "&a" : (tps >= 15.0 ? "&e" : "&c"));
+        return text.replace("%lucktab_tps_colored%", tpsColor + tpsText)
+                .replace("%lucktab_tps%", tpsText)
+                .replace("%lucktab_mspt%", msptText);
+    }
+
+    private static double tps() {
+        try {
+            return Bukkit.getServer().getTPS()[0];
+        } catch (NoSuchMethodError | UnsupportedOperationException e) {
+            return -1;
+        }
+    }
+
+    private static double mspt() {
+        try {
+            return Bukkit.getServer().getAverageTickTime();
+        } catch (NoSuchMethodError | UnsupportedOperationException e) {
+            return -1;
+        }
     }
 
     public String pingColorPlaceholder(String text, Player player) {

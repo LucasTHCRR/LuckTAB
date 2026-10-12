@@ -135,6 +135,9 @@ slowly cycles through its range.
 | `%lucktab_color%` | The name color of the rank |
 | `%lucktab_rank_display%` | Prefix, color, group name and suffix in one |
 | `%lucktab_ping_icon%` | Ping symbol from the `ping-icons` section |
+| `%lucktab_tps%` | Server TPS with one decimal (Paper, `-` on Spigot) |
+| `%lucktab_tps_colored%` | TPS, green from 19, yellow from 15, red below |
+| `%lucktab_mspt%` | Average milliseconds per tick (Paper) |
 | `%lucktab_afk%` | The AFK tag, empty while the player is active |
 | `%lucktab_badges%` | Badges for every group the player is in |
 | `%anim_<name>%` | Current frame of an animation |

@@ -27,6 +27,9 @@
 #  %player_ping%           - ping in ms (plain number)
 #  %lucktab_ping_colored%  - ping colored green/yellow/red (thresholds below)
 #  %lucktab_ping_icon%     - ping symbol from the ping-icons section below
+#  %lucktab_tps%           - server TPS, one decimal (Paper; "-" on Spigot)
+#  %lucktab_tps_colored%   - TPS green/yellow/red at 19 and 15
+#  %lucktab_mspt%          - average milliseconds per tick (Paper)
 #  %lucktab_afk%           - the AFK tag, empty while the player is active
 #  %lucktab_badges%        - badges of every group the player is in
 #  %lucktab_rank%          - colored rank prefix

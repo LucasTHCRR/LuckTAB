@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.7-RELEASE
+
+### Added
+
+- `%lucktab_tps%`, `%lucktab_tps_colored%` and `%lucktab_mspt%`, for a staff board or a footer
+  without PlaceholderAPI. TPS is green from 19, yellow from 15 and red below. Both come from
+  Paper; on Spigot they show `-` instead of breaking the line. Also available through the
+  PlaceholderAPI expansion.
+
+### Changed
+
+- The Folia support from 2.6-BETA is now part of a stable release, so servers on the default
+  `release` update channel get it as well.
+
 ## 2.6-BETA
 
 ### Added
