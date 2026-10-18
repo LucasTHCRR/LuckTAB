@@ -58,6 +58,10 @@ public final class FakeTabEntries {
     // One stable profile per slot, so a refresh updates the existing row instead of stacking up
     // a new one next to it.
     private final Map<Integer, WrappedGameProfile> profiles = new ConcurrentHashMap<>();
+    // The rows each viewer already has. A row is added once; afterwards only a changed text goes
+    // out. Re-adding every row every two seconds made Geyser spawn a fresh player list entry,
+    // skin included, for each of them.
+    private final Map<UUID, List<String>> shown = new ConcurrentHashMap<>();
 
     public FakeTabEntries(Plugin plugin, TextRenderer text) {
         this.plugin = plugin;
@@ -84,30 +88,51 @@ public final class FakeTabEntries {
         String teamName = top ? TEAM_TOP : TEAM_BOTTOM;
         ensureTeam(board, teamName);
 
-        List<PlayerInfoData> data = new ArrayList<>();
+        List<String> previous = shown.get(viewer.getUniqueId());
+        List<String> current = new ArrayList<>();
+        List<PlayerInfoData> added = new ArrayList<>();
+        List<PlayerInfoData> changed = new ArrayList<>();
         for (int i = 0; i < entries.size(); i++) {
             WrappedGameProfile profile = profiles.computeIfAbsent(i, this::profile);
             String rendered = text.renderLine(entries.get(i), viewer);
+            current.add(rendered);
 
             Team team = board.getTeam(teamName);
             if (team != null && !team.hasEntry(profile.getName())) {
                 team.addEntry(profile.getName());
             }
-            data.add(new PlayerInfoData(profile, config.getInt("ping", 0),
-                    EnumWrappers.NativeGameMode.SURVIVAL, WrappedChatComponent.fromLegacyText(rendered)));
-        }
 
+            PlayerInfoData row = new PlayerInfoData(profile, config.getInt("ping", 0),
+                    EnumWrappers.NativeGameMode.SURVIVAL, WrappedChatComponent.fromLegacyText(rendered));
+            if (previous == null || i >= previous.size()) {
+                added.add(row);
+            } else if (!rendered.equals(previous.get(i))) {
+                changed.add(row);
+            }
+        }
+        shown.put(viewer.getUniqueId(), current);
+
+        if (!added.isEmpty()) {
+            send(viewer, infoPacket(added, EnumSet.of(
+                    EnumWrappers.PlayerInfoAction.ADD_PLAYER,
+                    EnumWrappers.PlayerInfoAction.UPDATE_LISTED,
+                    EnumWrappers.PlayerInfoAction.UPDATE_LATENCY,
+                    EnumWrappers.PlayerInfoAction.UPDATE_DISPLAY_NAME)));
+        }
+        if (!changed.isEmpty()) {
+            send(viewer, infoPacket(changed, EnumSet.of(EnumWrappers.PlayerInfoAction.UPDATE_DISPLAY_NAME)));
+        }
+    }
+
+    private PacketContainer infoPacket(List<PlayerInfoData> rows, EnumSet<EnumWrappers.PlayerInfoAction> actions) {
         PacketContainer packet = new PacketContainer(PacketType.Play.Server.PLAYER_INFO);
-        packet.getPlayerInfoActions().write(0, EnumSet.of(
-                EnumWrappers.PlayerInfoAction.ADD_PLAYER,
-                EnumWrappers.PlayerInfoAction.UPDATE_LISTED,
-                EnumWrappers.PlayerInfoAction.UPDATE_LATENCY,
-                EnumWrappers.PlayerInfoAction.UPDATE_DISPLAY_NAME));
-        packet.getPlayerInfoDataLists().write(1, data);
-        send(viewer, packet);
+        packet.getPlayerInfoActions().write(0, actions);
+        packet.getPlayerInfoDataLists().write(1, rows);
+        return packet;
     }
 
     public void remove(Player viewer) {
+        shown.remove(viewer.getUniqueId());
         if (profiles.isEmpty()) {
             return;
         }
@@ -148,7 +173,12 @@ public final class FakeTabEntries {
         }
     }
 
+    public void forget(UUID uuid) {
+        shown.remove(uuid);
+    }
+
     public void clear() {
         profiles.clear();
+        shown.clear();
     }
 }

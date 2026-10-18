@@ -61,8 +61,7 @@ public final class PlayerConnectionListener implements Listener {
         Player player = event.getPlayer();
         String name = player.getName();
 
-        plugin.sidebar().forget(player.getUniqueId());
-        plugin.ranks().forget(player.getUniqueId());
+        plugin.forget(player.getUniqueId());
 
         if (plugin.scoreboards()) {
             Bukkit.getScheduler().runTaskLater(plugin, () -> plugin.teams().removeEntryEverywhere(name), QUIT_DELAY_TICKS);

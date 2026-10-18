@@ -18,6 +18,9 @@
 
 package de.empireblocks.luckTAB.display;
 
+import java.util.Map;
+import java.util.WeakHashMap;
+
 import de.empireblocks.luckTAB.text.TextRenderer;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -41,6 +44,9 @@ public final class BelowNameDisplay {
 
     private final Plugin plugin;
     private final TextRenderer text;
+
+    // The title last sent per board: setDisplayName sends a packet even when nothing changed.
+    private final Map<Scoreboard, String> titles = new WeakHashMap<>();
 
     public BelowNameDisplay(Plugin plugin, TextRenderer text) {
         this.plugin = plugin;
@@ -90,8 +96,10 @@ public final class BelowNameDisplay {
             objective = board.registerNewObjective(OBJECTIVE_NAME, criteria, title,
                     health ? RenderType.HEARTS : RenderType.INTEGER);
             objective.setDisplaySlot(DisplaySlot.BELOW_NAME);
-        } else {
+            titles.put(board, title);
+        } else if (!title.equals(titles.get(board))) {
             objective.setDisplayName(title);
+            titles.put(board, title);
         }
         return objective;
     }
@@ -108,6 +116,7 @@ public final class BelowNameDisplay {
     }
 
     public void remove(Scoreboard board) {
+        titles.remove(board);
         Objective objective = board.getObjective(OBJECTIVE_NAME);
         if (objective != null) {
             objective.unregister();

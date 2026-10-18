@@ -21,6 +21,7 @@ package de.empireblocks.luckTAB.hook;
 import de.empireblocks.luckTAB.LuckTAB;
 import de.empireblocks.luckTAB.rank.RankEntry;
 import de.empireblocks.luckTAB.util.Afk;
+import de.empireblocks.luckTAB.util.Bedrock;
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
 import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
@@ -89,6 +90,8 @@ public final class LuckTabExpansion extends PlaceholderExpansion {
             case "tps", "tps_colored", "mspt" -> plugin.text().serverLoadPlaceholders("%lucktab_" + key + "%");
             case "ping_icon" -> plugin.text().pingIcon(player.getPing());
             case "afk" -> Afk.isAfk(player) ? plugin.text().afkTag() : "";
+            case "bedrock" -> String.valueOf(Bedrock.is(player));
+            case "platform" -> Bedrock.is(player) ? "Bedrock" : "Java";
             case "sidebar_hidden" -> String.valueOf(plugin.toggles().hidden(player.getUniqueId()));
             default -> null;
         };

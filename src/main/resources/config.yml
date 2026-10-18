@@ -32,6 +32,7 @@
 #  %lucktab_mspt%          - average milliseconds per tick (Paper)
 #  %lucktab_afk%           - the AFK tag, empty while the player is active
 #  %lucktab_badges%        - badges of every group the player is in
+#  %lucktab_platform%      - "Bedrock" for Geyser/Floodgate players, else "Java"
 #  %lucktab_rank%          - colored rank prefix
 #  %lucktab_prefix%        - same as %lucktab_rank%
 #  %lucktab_suffix%        - rank suffix
@@ -53,6 +54,9 @@
 #  and the Discord side shows the same ranks and colors as the tab list.
 #  This needs PlaceholderAPI.
 # ══════════════════════════════════════════════
+
+# Lets updates add new options to this file. Leave it alone.
+config-version: 2
 
 # ── Ping Colors ───────────────────────────────
 # Thresholds for %lucktab_ping_colored%
@@ -206,9 +210,10 @@ below-name:
   value: "%player_health%"
 
 # ── Header & Footer ───────────────────────────
-# Designs are picked by world and by permission:
+# Designs are picked by world, by permission and by platform:
 #   worlds:     [world_nether]   → only in these worlds
 #   permission: lucktab.staff    → only for players holding it
+#   platform:   bedrock          → only for Bedrock players (or: java)
 #   priority:   10               → breaks a tie between two matching designs
 # A design named after a world still works as before. "default" is the fallback.
 #
@@ -247,7 +252,7 @@ header-footer:
 
 # ── Scoreboard Sidebar ────────────────────────
 # Designs are picked exactly like the header and footer designs above:
-# by world, by permission, and "default" as the fallback.
+# by world, by permission, by platform, and "default" as the fallback.
 scoreboard:
   enabled: true
 
@@ -300,9 +305,34 @@ scoreboard:
     #     - "&7RAM: &f%server_ram_used%&8/&f%server_ram_max%MB"
     #     - "&7Online: &f%server_online%"
     #     - ""
+    # Example of a Bedrock-only scoreboard - the Bedrock sidebar is narrower:
+    # bedrock:
+    #   platform: bedrock
+    #   title: "&6&lMyServer"
+    #   lines:
+    #     - ""
+    #     - "&7Rank: %lucktab_rank%"
+    #     - "&7Online: &f%server_online%"
+    #     - ""
     # Example world-specific scoreboard:
     # world_nether:
     #   title: "&4&lThe Nether"
     #   lines:
     #     - ""
     #     - "&7Rank: %lucktab_rank%"
+
+# ── Bedrock (Geyser / Floodgate) ──────────────
+# Found automatically when Floodgate or Geyser-Spigot is installed.
+# Geyser turns every sidebar or name tag change into a rebuild on the Bedrock
+# side, so Bedrock players are refreshed on their own, slower interval.
+# Bedrock has no tab list header and footer - they are not sent at all.
+# Give Bedrock players a design of their own with "platform: bedrock".
+bedrock:
+  enabled: true
+  # Ticks between two sidebar and name tag updates (20 ticks = 1 second).
+  update-interval: 20
+  # false: gradients and %anim_...% stay on their first frame for Bedrock
+  # players. Every frame makes Geyser redraw the whole sidebar.
+  animations: false
+  # Fake tab rows show up as extra players with a skin on Bedrock.
+  fake-entries: false

@@ -1,0 +1,129 @@
+# ══════════════════════════════════════════════
+#  LuckTAB - config.yml
+#  Author: LucasTHCR | dc.gg/paperstream
+# ══════════════════════════════════════════════
+#
+#  ⚠️  SERVER SOFTWARE
+#  Paper → 100% features (hex, gradients, flicker-free scoreboard)
+#  Spigot → 90% features (scoreboard lines: legacy colors only)
+#  → papermc.io/downloads
+#
+#  COLOR CODES
+#  Legacy   → &a &b &c &l &o &r etc.
+#  Hex      → &#RRGGBB                                [Paper only in scoreboard lines]
+#  Gradient → <gradient:#RRGGBB:#RRGGBB>text</gradient> [Paper only in scoreboard lines]
+#
+#  BUILT-IN PLACEHOLDERS
+#  %player%                - player name
+#  %world%                 - current world name
+#  %server_online%         - online player count
+#  %server_max_players%    - max player count
+#  %player_ping%           - ping in ms (plain number)
+#  %lucktab_ping_colored%  - ping colored green/yellow/red (thresholds below)
+#  %lucktab_rank%          - colored rank prefix
+#  %lucktab_prefix%        - same as %lucktab_rank%
+#  %lucktab_suffix%        - rank suffix
+#  %lucktab_color%         - rank name color
+#  %lucktab_rank_display%  - prefix + color + group name + suffix
+#  %chatPrefix%            - rank prefix (chat only)
+#  %chatSuffix%            - rank suffix (chat only)
+#
+#  PlaceholderAPI placeholders (e.g. %vault_eco_balance%) work everywhere
+#  if PlaceholderAPI is installed.
+# ══════════════════════════════════════════════
+
+# ── Ping Colors ───────────────────────────────
+# Thresholds for %lucktab_ping_colored%
+# good   → green  (&a) - ping <= this value
+# medium → yellow (&e) - ping <= this value
+# above medium → red (&c)
+ping-colors:
+  good: 50
+  medium: 100
+
+# ── Prefix Source ────────────────────────────
+# lucktab    → prefixes are read from this config (default)
+# luckperms  → prefixes and suffixes are read directly from LuckPerms group meta
+#
+# Use /lucktab migrate to-luckperms   to push config prefixes into LuckPerms
+# Use /lucktab migrate from-luckperms to pull LuckPerms prefixes into this config
+prefix-source: lucktab
+
+# ── Tab-List ──────────────────────────────────
+tab-list:
+  # If true: players only see others in the same world
+  show-only-same-world: false
+
+# ── Chat Format ───────────────────────────────
+useChatFormat: true
+
+# Placeholders: %chatPrefix% %chatSuffix% %playerName% %message%
+chatFormat: "%chatPrefix%%playerName% &8» &7%message%"
+
+# ── Rank Prefixes ─────────────────────────────
+# Format: "luckperms_group;prefix;suffix;namecolor"
+# Suffix: leave empty → "group;prefix;;color"
+# Order:  TOP = highest priority
+#
+# Examples:
+#   Legacy   → "vip;&6[VIP] &7;;&6"
+#   Hex      → "admin;&#FF5555[Admin] &7;;&#FF5555"
+#   Gradient → "owner;<gradient:#FF0000:#FF7700>[Owner] </gradient>;;&#FF7700"
+prefixes:
+  - "owner;<gradient:#FF0000:#FF7700>[Owner] </gradient>;;&7"
+  - "admin;&#FF5555[Admin] &7;;&7"
+  - "mod;&#5555FF[Mod] &7;;&7"
+  - "vip;&6[VIP] &7;;&7"
+  - "default;&7[Player] &7;;&7"
+
+# ── Header & Footer ───────────────────────────
+# Per-world: add a section with the exact world name (e.g. "world_nether")
+# Falls back to "default" if no world-specific design is found.
+header-footer:
+  enabled: true
+  designs:
+    default:
+      header:
+        - ""
+        - "<gradient:#FF5733:#FFC300>   MyServer   </gradient>"
+        - ""
+      footer:
+        - ""
+        - "&fOnline: &b%server_online%&7/&b%server_max_players%  &7| &fPing: %lucktab_ping_colored%"
+        - ""
+    # Example world-specific design:
+    # world_nether:
+    #   header:
+    #     - ""
+    #     - "&4&l  The Nether  "
+    #     - ""
+    #   footer:
+    #     - "&fPing: %lucktab_ping_colored%"
+
+# ── Scoreboard Sidebar ────────────────────────
+# Per-world: add a design with the exact world name under "designs"
+# Falls back to "default" if no world-specific design is found.
+scoreboard:
+  enabled: true
+  designs:
+    default:
+      # Title: hex and gradient work on Paper and Spigot
+      title: "<gradient:#FF0000:#FF7700>MyServer</gradient>"
+      # Lines: hex/gradient work on Paper only - use legacy on Spigot
+      lines:
+        - ""
+        - "&7Rank: %lucktab_rank%"
+        - "&7Ping: %lucktab_ping_colored%"
+        - ""
+        - "&7World: &f%world%"
+        - ""
+        - "&7Online: &f%server_online%&8/&f%server_max_players%"
+        - ""
+    # Example world-specific scoreboard:
+    # world_nether:
+    #   title: "&4&lThe Nether"
+    #   lines:
+    #     - ""
+    #     - "&7Rank: %lucktab_rank%"
+    #     - "&7Ping: %lucktab_ping_colored%"
+    #     - ""

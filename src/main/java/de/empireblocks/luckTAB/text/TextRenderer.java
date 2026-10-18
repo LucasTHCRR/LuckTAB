@@ -22,12 +22,14 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import de.empireblocks.luckTAB.rank.RankEntry;
 import de.empireblocks.luckTAB.rank.RankRegistry;
 import de.empireblocks.luckTAB.util.Afk;
+import de.empireblocks.luckTAB.util.Bedrock;
 import me.clip.placeholderapi.PlaceholderAPI;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -54,6 +56,9 @@ public final class TextRenderer {
 
     private volatile float gradientOffset = 0.0F;
     private volatile long tick;
+    // Players whose text is rendered with animations and gradients held still. Every frame
+    // change on a Bedrock sidebar makes Geyser rebuild it, so they get the first frame only.
+    private volatile Predicate<Player> still = player -> false;
 
     public TextRenderer(Plugin plugin, RankRegistry ranks, boolean placeholderApiPresent) {
         this.plugin = plugin;
@@ -71,6 +76,18 @@ public final class TextRenderer {
 
     public long tick() {
         return tick;
+    }
+
+    public void holdStill(Predicate<Player> still) {
+        this.still = still;
+    }
+
+    public boolean isStill(Player player) {
+        return still.test(player);
+    }
+
+    public float gradientOffset(Player viewer) {
+        return isStill(viewer) ? 0.0F : gradientOffset;
     }
 
     public Animations animations() {
@@ -105,14 +122,15 @@ public final class TextRenderer {
     }
 
     private String applyPlaceholders(String raw, Player player) {
-        String text = animations.apply(raw, tick);
+        boolean hold = isStill(player);
+        String text = animations.apply(raw, hold ? 0L : tick);
         text = plainPlaceholders(text, player);
         text = pingColorPlaceholder(text, player);
         if (placeholderApiPresent) {
             text = PlaceholderAPI.setPlaceholders(player, text);
         }
         text = rankPlaceholders(text, player);
-        return gradient(text, gradientOffset);
+        return gradient(text, hold ? 0.0F : gradientOffset);
     }
 
     public String plainPlaceholders(String text, Player player) {
@@ -130,6 +148,9 @@ public final class TextRenderer {
         }
         if (result.contains("%lucktab_afk%")) {
             result = result.replace("%lucktab_afk%", Afk.isAfk(player) ? afkTag() : "");
+        }
+        if (result.contains("%lucktab_platform%")) {
+            result = result.replace("%lucktab_platform%", Bedrock.is(player) ? "Bedrock" : "Java");
         }
         if (result.contains("%lucktab_badges%")) {
             result = result.replace("%lucktab_badges%", ranks.badges(player));
@@ -244,8 +265,8 @@ public final class TextRenderer {
 
     public String rankPlaceholders(String text, Player player) {
         RankEntry entry = ranks.cached(player);
-        String prefix = entry != null ? gradient(entry.prefix(), gradientOffset) : "";
-        String suffix = entry != null ? gradient(entry.suffix(), gradientOffset) : "";
+        String prefix = entry != null ? gradient(entry.prefix(), gradientOffset(player)) : "";
+        String suffix = entry != null ? gradient(entry.suffix(), gradientOffset(player)) : "";
         String color = entry != null ? entry.color() : "";
         String group = entry != null ? entry.group() : "default";
 

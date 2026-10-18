@@ -22,6 +22,8 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
+import java.util.WeakHashMap;
+import java.util.function.Predicate;
 
 import de.empireblocks.luckTAB.rank.RankEntry;
 import de.empireblocks.luckTAB.rank.RankRegistry;
@@ -42,44 +44,80 @@ public final class TeamDisplay {
     private final TextRenderer text;
     private final RankRegistry ranks;
 
+    // Prefix and suffix last sent per board and team. Every setPrefix/setSuffix is a team packet
+    // to the client, whether the text changed or not, and Geyser re-renders the name tag of every
+    // team member on each one. Team#getPrefix is no help as a check: it hands back a re-serialized
+    // string that does not always match what went in. Only touched from the main thread.
+    private final Map<Scoreboard, Map<String, String[]>> sent = new WeakHashMap<>();
+
     public TeamDisplay(Plugin plugin, TextRenderer text, RankRegistry ranks) {
         this.plugin = plugin;
         this.text = text;
         this.ranks = ranks;
     }
 
-    public void updatePrefixes() {
+    // due decides per observer whether this round reaches them - Bedrock players are refreshed
+    // on their own, slower interval.
+    public void updatePrefixes(Predicate<Player> due) {
         if (Bukkit.getOnlinePlayers().isEmpty()) {
             // Rendering every rank variant costs more than the rest of the tick loop together,
             // and with nobody online there is no board to write it to.
             return;
         }
 
-        Map<String, String[]> rendered = new HashMap<>();
-        float offset = text.gradientOffset();
-
-        for (RankEntry entry : ranks.ranks()) {
-            rendered.putAll(variants(entry, offset));
-        }
+        // Bedrock observers see the gradients held still, so they need a second rendering.
+        Map<String, String[]> moving = null;
+        Map<String, String[]> still = null;
 
         for (Player observer : Bukkit.getOnlinePlayers()) {
             Scoreboard board = observer.getScoreboard();
-            if (board == null) {
+            if (board == null || !due.test(observer)) {
                 continue;
             }
 
-            for (Map.Entry<String, String[]> rank : rendered.entrySet()) {
-                Team team = board.getTeam(rank.getKey());
-                if (team == null) {
-                    team = createTeam(board, rank.getKey());
-                }
-                if (!team.getPrefix().equals(rank.getValue()[0])) {
-                    team.setPrefix(rank.getValue()[0]);
-                }
-                if (!team.getSuffix().equals(rank.getValue()[1])) {
-                    team.setSuffix(rank.getValue()[1]);
-                }
+            Map<String, String[]> rendered;
+            if (text.isStill(observer)) {
+                rendered = still != null ? still : (still = renderAll(0.0F));
+            } else {
+                rendered = moving != null ? moving : (moving = renderAll(text.gradientOffset()));
             }
+            apply(board, rendered);
+        }
+    }
+
+    private Map<String, String[]> renderAll(float offset) {
+        Map<String, String[]> rendered = new HashMap<>();
+        for (RankEntry entry : ranks.ranks()) {
+            rendered.putAll(variants(entry, offset));
+        }
+        return rendered;
+    }
+
+    private void apply(Scoreboard board, Map<String, String[]> rendered) {
+        Map<String, String[]> last = sent.computeIfAbsent(board, key -> new HashMap<>());
+        for (Map.Entry<String, String[]> rank : rendered.entrySet()) {
+            String name = rank.getKey();
+            String[] wanted = rank.getValue();
+
+            Team team = board.getTeam(name);
+            if (team == null) {
+                team = createTeam(board, name);
+                last.remove(name);
+            }
+
+            String[] previous = last.get(name);
+            // An animated prefix on a team nobody is in would go out ten times a second for
+            // nothing. It catches up on the first round after someone joins the team.
+            if (previous != null && team.getSize() == 0) {
+                continue;
+            }
+            if (previous == null || !previous[0].equals(wanted[0])) {
+                team.setPrefix(wanted[0]);
+            }
+            if (previous == null || !previous[1].equals(wanted[1])) {
+                team.setSuffix(wanted[1]);
+            }
+            last.put(name, wanted);
         }
     }
 
@@ -89,7 +127,7 @@ public final class TeamDisplay {
             board = Bukkit.getScoreboardManager().getMainScoreboard();
         }
 
-        ensureTeams(board);
+        ensureTeams(board, observer);
         for (Player target : Bukkit.getOnlinePlayers()) {
             assignTeam(board, target);
         }
@@ -101,23 +139,13 @@ public final class TeamDisplay {
             if (board == null) {
                 continue;
             }
-            ensureTeams(board);
+            ensureTeams(board, observer);
             assignTeam(board, target);
         }
     }
 
-    private void ensureTeams(Scoreboard board) {
-        float offset = text.gradientOffset();
-        for (RankEntry entry : ranks.ranks()) {
-            for (Map.Entry<String, String[]> variant : variants(entry, offset).entrySet()) {
-                Team team = board.getTeam(variant.getKey());
-                if (team == null) {
-                    team = createTeam(board, variant.getKey());
-                }
-                team.setPrefix(variant.getValue()[0]);
-                team.setSuffix(variant.getValue()[1]);
-            }
-        }
+    private void ensureTeams(Scoreboard board, Player observer) {
+        apply(board, renderAll(text.gradientOffset(observer)));
     }
 
     // One rank becomes up to four teams: visible, name tag hidden, away, and both. The away
@@ -193,6 +221,7 @@ public final class TeamDisplay {
     }
 
     public void unregisterTeams(Scoreboard board) {
+        sent.remove(board);
         for (Team team : new HashSet<>(board.getTeams())) {
             if (team.getName().startsWith(TEAM_PREFIX)) {
                 team.unregister();

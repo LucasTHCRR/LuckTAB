@@ -21,6 +21,7 @@ package de.empireblocks.luckTAB.display;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -56,6 +57,13 @@ public final class SidebarDisplay {
     private final Map<UUID, Scoreboard> boards = new ConcurrentHashMap<>();
     private final Map<UUID, List<String>> lineKeys = new ConcurrentHashMap<>();
     private final Map<String, String> lineCache = new ConcurrentHashMap<>();
+    private final Map<UUID, String> shortIds = new ConcurrentHashMap<>();
+    // What each client was last sent. Title, number format and team prefix setters send a packet
+    // on every call, even when nothing changed, and Geyser rebuilds the whole Bedrock sidebar on
+    // each of them - so nothing is set again unless it differs from this.
+    private final Map<UUID, String> titles = new ConcurrentHashMap<>();
+    private final Map<String, String> numberCache = new ConcurrentHashMap<>();
+    private final Set<UUID> numbersHidden = ConcurrentHashMap.newKeySet();
 
     public SidebarDisplay(Plugin plugin, TextRenderer text, Toggles toggles,
             boolean componentScores, boolean numberFormats) {
@@ -106,8 +114,9 @@ public final class SidebarDisplay {
         for (int i = 0; i < total; i++) {
             String key = keys.get(i);
             Score score = objective.getScore(key);
+            // Only sends when the value changes.
             score.setScore(total - i);
-            applyNumberFormat(score, numbers, i);
+            applyNumberFormat(score, key, numbers, i);
             if (componentScores) {
                 updateComponentLine(score, key, configLines.get(i));
             } else {
@@ -116,7 +125,13 @@ public final class SidebarDisplay {
         }
 
         removeSurplusLines(board, keys, total, sid);
-        player.setScoreboard(board);
+        show(player, board);
+    }
+
+    private void show(Player player, Scoreboard board) {
+        if (player.getScoreboard() != board) {
+            player.setScoreboard(board);
+        }
     }
 
     // Conditional lines: a line that carries a placeholder and renders to nothing, to a zero or to
@@ -142,18 +157,30 @@ public final class SidebarDisplay {
         if (objective != null) {
             objective.unregister();
         }
-        lineKeys.remove(player.getUniqueId());
-        String sid = shortId(player.getUniqueId());
-        lineCache.entrySet().removeIf(entry -> entry.getKey().contains(sid));
-        player.setScoreboard(board);
+        dropState(player.getUniqueId());
+        show(player, board);
     }
 
-    private void applyNumberFormat(Score score, List<String> numbers, int index) {
+    private void dropState(UUID uuid) {
+        lineKeys.remove(uuid);
+        titles.remove(uuid);
+        numbersHidden.remove(uuid);
+        String own = lineKey(shortId(uuid), "");
+        lineCache.keySet().removeIf(key -> key.startsWith(own));
+        numberCache.keySet().removeIf(key -> key.startsWith(own));
+    }
+
+    private void applyNumberFormat(Score score, String key, List<String> numbers, int index) {
         if (!numberFormats) {
             return;
         }
+        // A NUL can never come out of a rendered line, so it stands for the blank format.
+        String wanted = index < numbers.size() ? text.parse(numbers.get(index)) : "\0";
+        if (wanted.equals(numberCache.put(key, wanted))) {
+            return;
+        }
         if (index < numbers.size()) {
-            PaperText.fixedNumber(score, text.parse(numbers.get(index)));
+            PaperText.fixedNumber(score, wanted);
         } else {
             PaperText.blankNumber(score);
         }
@@ -162,20 +189,25 @@ public final class SidebarDisplay {
     private Objective objective(Scoreboard board, ConfigurationSection design, Player player, int total, String sid) {
         String title = text.renderLine(design.getString("title", "&6&lServer"), player);
 
+        UUID uuid = player.getUniqueId();
         Objective objective = board.getObjective(OBJECTIVE_NAME);
         if (objective == null) {
+            // A fresh objective starts without any of the state that was sent for the old one.
+            dropState(uuid);
             objective = board.registerNewObjective(OBJECTIVE_NAME, Criteria.DUMMY, title, RenderType.INTEGER);
             objective.setDisplaySlot(DisplaySlot.SIDEBAR);
+            titles.put(uuid, title);
             if (!componentScores) {
                 for (int i = 0; i < total; i++) {
                     objective.getScore(lineKey(sid, i)).setScore(total - i);
                 }
             }
-        } else {
+        } else if (!title.equals(titles.get(uuid))) {
             objective.setDisplayName(title);
+            titles.put(uuid, title);
         }
 
-        if (numberFormats && hideNumbers(design)) {
+        if (numberFormats && hideNumbers(design) && numbersHidden.add(uuid)) {
             PaperText.hideNumbers(objective);
         }
         return objective;
@@ -226,7 +258,6 @@ public final class SidebarDisplay {
             prefix = prefix.substring(0, LEGACY_PREFIX_LIMIT);
         }
         team.setPrefix(prefix);
-        team.setSuffix("");
         if (!team.hasEntry(key)) {
             team.addEntry(key);
         }
@@ -235,6 +266,7 @@ public final class SidebarDisplay {
     private void removeSurplusLines(Scoreboard board, List<String> keys, int total, String sid) {
         for (int i = total; i < keys.size(); i++) {
             lineCache.remove(keys.get(i));
+            numberCache.remove(keys.get(i));
             if (!componentScores) {
                 Team team = board.getTeam(ROW_TEAM_PREFIX + sid + "_" + i);
                 if (team != null) {
@@ -250,25 +282,37 @@ public final class SidebarDisplay {
 
     public void forget(UUID uuid) {
         boards.remove(uuid);
-        lineKeys.remove(uuid);
-        String sid = shortId(uuid);
-        lineCache.entrySet().removeIf(entry -> entry.getKey().contains(sid));
+        dropState(uuid);
+        shortIds.remove(uuid);
     }
 
     public void clearCaches() {
         lineKeys.clear();
         lineCache.clear();
+        titles.clear();
+        numberCache.clear();
+        numbersHidden.clear();
     }
 
     public Iterable<Scoreboard> boards() {
         return boards.values();
     }
 
-    private String lineKey(String sid, int index) {
+    private String lineKey(String sid, Object index) {
         return "lt_" + sid + "_" + index;
     }
 
+    // Floodgate hands every Bedrock player a UUID that starts with 00000000-0000-0000, so the
+    // leading characters alone gave all of them the same line keys and one shared line cache.
+    // The id is derived from the whole UUID and steps past ids that are already taken.
     private String shortId(UUID uuid) {
-        return uuid.toString().replace("-", "").substring(0, 8);
+        return shortIds.computeIfAbsent(uuid, id -> {
+            int seed = id.hashCode();
+            String candidate = String.format("%08x", seed);
+            while (shortIds.containsValue(candidate)) {
+                candidate = String.format("%08x", ++seed);
+            }
+            return candidate;
+        });
     }
 }

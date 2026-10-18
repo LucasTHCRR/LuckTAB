@@ -20,16 +20,18 @@ package de.empireblocks.luckTAB.display;
 
 import java.util.List;
 
+import de.empireblocks.luckTAB.util.Bedrock;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 
-// Picks the design a player should see. A design is chosen by world and by permission; the entry
-// named "default" is the fallback when nothing else matches.
+// Picks the design a player should see. A design is chosen by world, by permission and by
+// platform (Java or Bedrock); the entry named "default" is the fallback when nothing else matches.
 public final class Designs {
 
     private static final String DEFAULT_DESIGN = "default";
     private static final int WORLD_MATCH_WEIGHT = 1000;
     private static final int PERMISSION_MATCH_WEIGHT = 1000;
+    private static final int PLATFORM_MATCH_WEIGHT = 1000;
 
     private Designs() {
     }
@@ -58,6 +60,12 @@ public final class Designs {
 
     // Integer.MIN_VALUE means "does not apply to this player".
     private static int score(String key, ConfigurationSection design, Player player) {
+        String platform = design.getString("platform", "");
+        boolean platformDeclared = platform != null && !platform.isEmpty() && !platform.equalsIgnoreCase("all");
+        if (platformDeclared && Bedrock.is(player) != platform.equalsIgnoreCase("bedrock")) {
+            return Integer.MIN_VALUE;
+        }
+
         String permission = design.getString("permission");
         boolean permissionDeclared = permission != null && !permission.isEmpty();
         if (permissionDeclared && !player.hasPermission(permission)) {
@@ -72,8 +80,8 @@ public final class Designs {
             return Integer.MIN_VALUE;
         }
 
-        // A design that names neither a world nor a permission only applies as the fallback.
-        if (!permissionDeclared && !worldMatches) {
+        // A design that names no world, permission or platform only applies as the fallback.
+        if (!permissionDeclared && !worldMatches && !platformDeclared) {
             return key.equals(DEFAULT_DESIGN) ? -1 : Integer.MIN_VALUE;
         }
 
@@ -83,6 +91,9 @@ public final class Designs {
         }
         if (permissionDeclared) {
             score += PERMISSION_MATCH_WEIGHT;
+        }
+        if (platformDeclared) {
+            score += PLATFORM_MATCH_WEIGHT;
         }
         return score;
     }

@@ -20,12 +20,16 @@ package de.empireblocks.luckTAB.display;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 import de.empireblocks.luckTAB.rank.RankEntry;
 import de.empireblocks.luckTAB.rank.RankRegistry;
 import de.empireblocks.luckTAB.text.Animations;
 import de.empireblocks.luckTAB.text.TextRenderer;
 import de.empireblocks.luckTAB.util.Afk;
+import de.empireblocks.luckTAB.util.Bedrock;
 import de.empireblocks.luckTAB.util.Vanish;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
@@ -40,6 +44,13 @@ public final class TabListDisplay {
     private final TextRenderer text;
     private final RankRegistry ranks;
 
+    // What each player was last sent. The header and footer went out twice a second per player
+    // before, changed or not. The list name is compared against this instead of
+    // getPlayerListName(), which hands back a re-serialized string that does not always match
+    // and then made every name a broadcast to the whole server on every tick of the loop.
+    private final Map<UUID, String> headerFooters = new ConcurrentHashMap<>();
+    private final Map<UUID, String> listNames = new ConcurrentHashMap<>();
+
     public TabListDisplay(Plugin plugin, TextRenderer text, RankRegistry ranks) {
         this.plugin = plugin;
         this.text = text;
@@ -47,7 +58,9 @@ public final class TabListDisplay {
     }
 
     public void updateHeaderFooter(Player player) {
-        if (Vanish.isVanished(player)) {
+        // Bedrock has no header and footer, Geyser drops the packet. Rendering it with every
+        // placeholder in it would only cost time.
+        if (Vanish.isVanished(player) || Bedrock.is(player)) {
             return;
         }
 
@@ -67,9 +80,13 @@ public final class TabListDisplay {
         }
 
         int interval = design.getInt("frame-interval", headerFooter.getInt("frame-interval", DEFAULT_FRAME_INTERVAL));
-        player.setPlayerListHeaderFooter(
-                text.buildMultiline(block(design, "header", interval), player),
-                text.buildMultiline(block(design, "footer", interval), player));
+        String header = text.buildMultiline(block(design, "header", interval), player);
+        String footer = text.buildMultiline(block(design, "footer", interval), player);
+        // A NUL cannot be part of either text, so it keeps "a" + "b\nc" apart from "a\nb" + "c".
+        String both = header + '\0' + footer;
+        if (!both.equals(headerFooters.put(player.getUniqueId(), both))) {
+            player.setPlayerListHeaderFooter(header, footer);
+        }
     }
 
     // Either a fixed block of lines, or - when "frames" is present - the block that is due right
@@ -101,7 +118,9 @@ public final class TabListDisplay {
 
     public void updateListName(Player player) {
         if (Vanish.isVanished(player)) {
-            player.setPlayerListName(null);
+            if (listNames.remove(player.getUniqueId()) != null) {
+                player.setPlayerListName(null);
+            }
             return;
         }
 
@@ -119,9 +138,19 @@ public final class TabListDisplay {
                 + suffix(player);
 
         String name = text.parse(raw);
-        if (!name.equals(player.getPlayerListName())) {
+        if (!name.equals(listNames.put(player.getUniqueId(), name))) {
             player.setPlayerListName(name);
         }
+    }
+
+    public void forget(UUID uuid) {
+        headerFooters.remove(uuid);
+        listNames.remove(uuid);
+    }
+
+    public void clearCaches() {
+        headerFooters.clear();
+        listNames.clear();
     }
 
     private String afkTag(Player player) {

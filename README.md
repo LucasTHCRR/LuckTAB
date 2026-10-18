@@ -41,9 +41,16 @@ Full documentation is in the [wiki](https://codeberg.org/LucasTHCR/LuckTAB/wiki)
 - [ProtocolLib](https://www.spigotmc.org/resources/1997/) (optional, only for the
   static info rows in the tab list)
 - EssentialsX, CMI or Purpur (optional, for the AFK tag)
+- Geyser or Floodgate (optional, for Bedrock players)
 
 On Paper the sidebar renders through components, so hex and gradients work in every
 line. On Spigot the sidebar falls back to legacy colors; everything else is the same.
+
+Bedrock players joining through Geyser are recognized through the Floodgate or Geyser API.
+Geyser rebuilds the Bedrock sidebar on every change it receives, so the `bedrock` section of
+the config gives them a slower update rate (once per second by default) and holds animations
+still for them. They can also get their own sidebar and header/footer design with
+`platform: bedrock`.
 
 ## Commands
 
@@ -64,6 +71,10 @@ comments in it. The alias of the toggle command is configurable and is registere
 at startup, so changing it needs a restart rather than a reload.
 
 ## Configuration
+
+When a new version adds options, they are written into your existing `config.yml` on the next
+start, with their comments. Your values stay as they are, and the previous file is kept as
+`config.yml.bak`.
 
 Ranks are one line each, in the order they should appear in the tab list. Top is
 highest:
@@ -140,6 +151,7 @@ slowly cycles through its range.
 | `%lucktab_mspt%` | Average milliseconds per tick (Paper) |
 | `%lucktab_afk%` | The AFK tag, empty while the player is active |
 | `%lucktab_badges%` | Badges for every group the player is in |
+| `%lucktab_platform%` | `Bedrock` for Geyser/Floodgate players, otherwise `Java` |
 | `%anim_<name>%` | Current frame of an animation |
 | `%chatPrefix%` / `%chatSuffix%` / `%chatBadges%` / `%playerName%` / `%message%` | Chat format only |
 

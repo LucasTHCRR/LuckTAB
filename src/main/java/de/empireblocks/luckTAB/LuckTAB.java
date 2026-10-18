@@ -18,15 +18,22 @@
 
 package de.empireblocks.luckTAB;
 
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
 import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.logging.Level;
 
 import de.empireblocks.luckTAB.command.LuckTabCommand;
 import de.empireblocks.luckTAB.command.ToggleCommand;
+import de.empireblocks.luckTAB.config.ConfigUpgrader;
 import de.empireblocks.luckTAB.display.BelowNameDisplay;
 import de.empireblocks.luckTAB.display.FakeTabEntries;
 import de.empireblocks.luckTAB.display.SidebarDisplay;
@@ -42,6 +49,7 @@ import de.empireblocks.luckTAB.rank.RankRegistry;
 import de.empireblocks.luckTAB.text.TextRenderer;
 import de.empireblocks.luckTAB.update.UpdateChecker;
 import de.empireblocks.luckTAB.util.Afk;
+import de.empireblocks.luckTAB.util.Bedrock;
 import de.empireblocks.luckTAB.util.Benchmark;
 import de.empireblocks.luckTAB.util.SchedulerAdapter;
 import de.empireblocks.luckTAB.util.Toggles;
@@ -66,6 +74,7 @@ public final class LuckTAB extends JavaPlugin {
 
     private static final long INTERVAL_STATIC = 40L;
     private static final int BSTATS_PLUGIN_ID = 32022;
+    private static final long DEFAULT_BEDROCK_INTERVAL = 20L;
 
     private LuckPerms luckPerms;
     private boolean paper;
@@ -74,6 +83,12 @@ public final class LuckTAB extends JavaPlugin {
     private boolean protocolLib;
     // Folia refuses per-player scoreboards, so sidebar, name tags and below-name stay off there.
     private boolean scoreboards;
+
+    // Bedrock players joining through Geyser. Geyser turns every scoreboard packet into a rebuild
+    // of the Bedrock sidebar or name tags, so they are refreshed less often.
+    private long bedrockInterval = DEFAULT_BEDROCK_INTERVAL;
+    private boolean bedrockAnimations;
+    private boolean bedrockFakeEntries;
 
     private RankRegistry ranks;
     private TextRenderer text;
@@ -133,6 +148,8 @@ public final class LuckTAB extends JavaPlugin {
         }
 
         saveDefaultConfig();
+        upgradeConfigFile();
+        reloadConfig();
 
         benchmark = new Benchmark();
         toggles = new Toggles(this);
@@ -152,6 +169,7 @@ public final class LuckTAB extends JavaPlugin {
         ranks.load(getConfig());
         text.reload();
         Afk.resolve();
+        loadBedrock(true);
 
         registerCommand();
         registerToggleAlias();
@@ -165,6 +183,47 @@ public final class LuckTAB extends JavaPlugin {
             new Metrics(this, BSTATS_PLUGIN_ID);
         }
         scheduler.runAsync(updateChecker::check);
+    }
+
+    // Tops up config.yml with whatever a newer build added, before it is read.
+    private void upgradeConfigFile() {
+        String shipped;
+        try (InputStream in = getResource("config.yml")) {
+            if (in == null) {
+                return;
+            }
+            shipped = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException exception) {
+            getLogger().warning("Could not read the bundled config.yml: " + exception.getMessage());
+            return;
+        }
+
+        ConfigUpgrader.Result result = ConfigUpgrader.upgrade(
+                new File(getDataFolder(), "config.yml").toPath(), shipped, ConfigUpgrader.CURRENT_VERSION);
+        if (result.failure() != null) {
+            getLogger().warning("config.yml could not be updated automatically (" + result.failure()
+                    + "). Your file is unchanged.");
+        } else if (!result.added().isEmpty()) {
+            getLogger().info("Added " + result.added().size() + " missing option(s) to config.yml: "
+                    + String.join(", ", result.added()) + ". Your previous file is kept as config.yml.bak.");
+        } else if (result.versionBumped()) {
+            getLogger().info("config.yml was already complete, its version marker is now up to date.");
+        }
+    }
+
+    private void loadBedrock(boolean announce) {
+        boolean enabled = getConfig().getBoolean("bedrock.enabled", true);
+        bedrockInterval = Math.max(INTERVAL_ANIMATION,
+                getConfig().getLong("bedrock.update-interval", DEFAULT_BEDROCK_INTERVAL));
+        bedrockAnimations = getConfig().getBoolean("bedrock.animations", false);
+        bedrockFakeEntries = getConfig().getBoolean("bedrock.fake-entries", false);
+
+        String api = Bedrock.resolve(enabled);
+        text.holdStill(player -> !bedrockAnimations && Bedrock.is(player));
+        if (announce && api != null) {
+            getLogger().info(api + " detected - Bedrock players get their sidebar and name tags every "
+                    + bedrockInterval + " ticks" + (bedrockAnimations ? "." : ", without animations."));
+        }
     }
 
     private void registerCommand() {
@@ -343,6 +402,8 @@ public final class LuckTAB extends JavaPlugin {
         animationTask = scheduler.globalTimer(() -> {
             text.advanceGradient();
             text.advanceTick(INTERVAL_ANIMATION);
+            boolean bedrockRound = text.tick() % bedrockInterval < INTERVAL_ANIMATION;
+            Predicate<Player> due = player -> bedrockRound || !Bedrock.is(player);
 
             long start = System.nanoTime();
             for (Player player : Bukkit.getOnlinePlayers()) {
@@ -352,11 +413,13 @@ public final class LuckTAB extends JavaPlugin {
             long afterTab = System.nanoTime();
 
             for (Player player : Bukkit.getOnlinePlayers()) {
-                sidebar.update(player);
+                if (due.test(player)) {
+                    sidebar.update(player);
+                }
             }
             long afterSidebar = System.nanoTime();
 
-            teams.updatePrefixes();
+            teams.updatePrefixes(due);
 
             benchmark.record("tab-list", afterTab - start);
             benchmark.record("sidebar", afterSidebar - afterTab);
@@ -373,7 +436,7 @@ public final class LuckTAB extends JavaPlugin {
                 if (belowName.enabled()) {
                     belowName.update(player, sidebar.board(player));
                 }
-                if (fakeEntries != null && fakeEntries.enabled()) {
+                if (showFakeEntries(player)) {
                     fakeEntries.update(player, sidebar.board(player));
                 }
             }
@@ -444,9 +507,25 @@ public final class LuckTAB extends JavaPlugin {
         if (belowName.enabled()) {
             belowName.update(player, sidebar.board(player));
         }
-        if (fakeEntries != null && fakeEntries.enabled()) {
+        if (showFakeEntries(player)) {
             fakeEntries.update(player, sidebar.board(player));
         }
+    }
+
+    // Geyser turns every fake row into a player list entry with a skin of its own, so Bedrock
+    // players only get them when the config asks for it.
+    private boolean showFakeEntries(Player player) {
+        return fakeEntries != null && fakeEntries.enabled() && (bedrockFakeEntries || !Bedrock.is(player));
+    }
+
+    public void forget(UUID uuid) {
+        sidebar.forget(uuid);
+        ranks.forget(uuid);
+        tabList.forget(uuid);
+        if (fakeEntries != null) {
+            fakeEntries.forget(uuid);
+        }
+        Bedrock.forget(uuid);
     }
 
     public void toggleSidebar(Player player) {
@@ -463,10 +542,13 @@ public final class LuckTAB extends JavaPlugin {
     }
 
     public void reload() {
+        upgradeConfigFile();
         reloadConfig();
         ranks.load(getConfig());
         text.reload();
         Afk.resolve();
+        loadBedrock(false);
+        tabList.clearCaches();
         startTasks();
 
         if (!scoreboards) {
