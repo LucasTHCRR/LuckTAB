@@ -131,13 +131,27 @@ public final class RankRegistry {
         return ranks.values();
     }
 
+    // The ranks the name tag teams are built from. With prefix-source luckperms these are the
+    // entries resolved for online players, so the teams carry the LuckPerms prefix and not the
+    // one from the prefixes list.
+    public Collection<RankEntry> displayRanks() {
+        if (!SOURCE_LUCKPERMS.equals(prefixSource)) {
+            return ranks.values();
+        }
+        Map<String, RankEntry> byTeam = new LinkedHashMap<>();
+        for (RankEntry entry : cache.values()) {
+            byTeam.putIfAbsent(entry.teamName(), entry);
+        }
+        return byTeam.values();
+    }
+
     public RankEntry byGroup(String group) {
         return ranks.get(group);
     }
 
     public RankEntry cached(Player player) {
         RankEntry entry = cache.get(player.getUniqueId());
-        return entry != null ? entry : fallback();
+        return entry != null ? entry : lookup(player);
     }
 
     public RankEntry cachedOrLookup(Player player) {
@@ -161,13 +175,17 @@ public final class RankRegistry {
         Set<String> groups = new HashSet<>(groupsOf(player));
 
         RankEntry best = highestOf(groups);
-        if (best == null) {
-            return fallback();
-        }
         if (!SOURCE_LUCKPERMS.equals(prefixSource)) {
-            return best;
+            return best != null ? best : fallback();
         }
 
+        // With prefix-source luckperms the prefix always comes from LuckPerms, even for groups
+        // missing from the prefixes list; that list then only decides colour and sort order.
+        if (best == null) {
+            RankEntry last = fallback();
+            String color = last != null ? last.color() : "&7";
+            best = new RankEntry(user.getPrimaryGroup(), "", "", color, ranks.size());
+        }
         CachedMetaData meta = user.getCachedData().getMetaData();
         String prefix = meta.getPrefix() != null ? meta.getPrefix() : "";
         String suffix = meta.getSuffix() != null ? meta.getSuffix() : "";

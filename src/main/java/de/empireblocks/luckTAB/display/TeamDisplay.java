@@ -87,7 +87,7 @@ public final class TeamDisplay {
 
     private Map<String, String[]> renderAll(float offset) {
         Map<String, String[]> rendered = new HashMap<>();
-        for (RankEntry entry : ranks.ranks()) {
+        for (RankEntry entry : ranks.displayRanks()) {
             rendered.putAll(variants(entry, offset));
         }
         return rendered;
