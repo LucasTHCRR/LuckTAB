@@ -42,20 +42,20 @@ import java.util.regex.Pattern;
 public final class ConfigUpgrader {
 
     // Bump this whenever the bundled config.yml gains a block or an option.
-    public static final int CURRENT_VERSION = 2;
+    public static final int CURRENT_VERSION = 3;
 
     static final String VERSION_KEY = "config-version";
 
     // Every top-level block of the bundled file, in the order it appears there.
     static final List<String> KNOWN_BLOCKS = List.of(
-            "ping-colors", "ping-icons", "afk", "prefix-source", "animations", "tab-list",
+            "ping-colors", "ping-icons", "icons", "icons-auto", "afk", "prefix-source", "animations", "tab-list",
             "useChatFormat", "chatFormat", "chat", "prefixes", "badges", "nametags", "below-name",
             "header-footer", "scoreboard", "bedrock");
 
     // Blocks whose children are the server's own names - animation names, ping thresholds. Adding
     // the bundled examples there would not fill a gap, it would add a "50" ping step to a file that
     // deliberately uses 80 and 200.
-    static final Set<String> FREE_FORM = Set.of("animations", "ping-icons");
+    static final Set<String> FREE_FORM = Set.of("animations", "ping-icons", "icons");
 
     // Options whose built-in fallback is not the bundled value. A file without them runs with
     // no name suffix and no /sidebar alias; adding the bundled lines would put the ping into

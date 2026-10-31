@@ -27,6 +27,7 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.UnaryOperator;
 import java.util.logging.Logger;
 
 import net.luckperms.api.LuckPerms;
@@ -50,6 +51,7 @@ public final class RankRegistry {
     private final Map<String, String> badges = new LinkedHashMap<>();
     private final Map<UUID, RankEntry> cache = new ConcurrentHashMap<>();
     private final Map<UUID, List<String>> groupCache = new ConcurrentHashMap<>();
+    private volatile UnaryOperator<String> iconizer = text -> text;
     private volatile String badgeSeparator = "";
     private volatile String prefixSource = "lucktab";
 
@@ -176,7 +178,7 @@ public final class RankRegistry {
 
         RankEntry best = highestOf(groups);
         if (!SOURCE_LUCKPERMS.equals(prefixSource)) {
-            return best != null ? best : fallback();
+            return iconize(best != null ? best : fallback());
         }
 
         // With prefix-source luckperms the prefix always comes from LuckPerms, even for groups
@@ -189,7 +191,20 @@ public final class RankRegistry {
         CachedMetaData meta = user.getCachedData().getMetaData();
         String prefix = meta.getPrefix() != null ? meta.getPrefix() : "";
         String suffix = meta.getSuffix() != null ? meta.getSuffix() : "";
-        return new RankEntry(best.group(), prefix, suffix, best.color(), best.sortOrder());
+        return iconize(new RankEntry(best.group(), prefix, suffix, best.color(), best.sortOrder()));
+    }
+
+    /** Lets :name: icons in prefixes and suffixes turn into their configured symbol. */
+    public void setIconizer(UnaryOperator<String> iconizer) {
+        this.iconizer = iconizer;
+    }
+
+    private RankEntry iconize(RankEntry entry) {
+        if (entry == null) {
+            return null;
+        }
+        return new RankEntry(entry.group(), iconizer.apply(entry.prefix()), iconizer.apply(entry.suffix()),
+                entry.color(), entry.sortOrder());
     }
 
     private RankEntry highestOf(Set<String> groups) {

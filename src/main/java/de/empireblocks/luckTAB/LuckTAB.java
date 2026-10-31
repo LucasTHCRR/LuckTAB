@@ -157,6 +157,7 @@ public final class LuckTAB extends JavaPlugin {
 
         ranks = new RankRegistry(luckPerms, getLogger());
         text = new TextRenderer(this, ranks, placeholderApi);
+        ranks.setIconizer(text.icons()::apply);
         tabList = new TabListDisplay(this, text, ranks);
         teams = new TeamDisplay(this, text, ranks);
         sidebar = new SidebarDisplay(this, text, toggles, componentScores, numberFormats);

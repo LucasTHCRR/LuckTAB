@@ -53,6 +53,8 @@ public final class TextRenderer {
     private final boolean placeholderApiPresent;
 
     private final Animations animations = new Animations();
+    private final Icons icons = new Icons();
+    private PackIcons packIcons;
 
     private volatile float gradientOffset = 0.0F;
     private volatile long tick;
@@ -94,8 +96,19 @@ public final class TextRenderer {
         return animations;
     }
 
+    public Icons icons() {
+        return icons;
+    }
+
     public void reload() {
         animations.load(plugin.getConfig());
+        icons.load(plugin.getConfig().getConfigurationSection("icons"));
+        if (packIcons == null) {
+            packIcons = new PackIcons(plugin, icons);
+        }
+        packIcons.hookItemsAdder(plugin.getConfig().getConfigurationSection("icons-auto"));
+        packIcons.hookGlyphPlugins(plugin.getConfig().getConfigurationSection("icons-auto"));
+        packIcons.reload(plugin.getConfig().getConfigurationSection("icons-auto"));
     }
 
     public float gradientOffset() {
@@ -130,6 +143,7 @@ public final class TextRenderer {
             text = PlaceholderAPI.setPlaceholders(player, text);
         }
         text = rankPlaceholders(text, player);
+        text = icons.apply(text);
         return gradient(text, hold ? 0.0F : gradientOffset);
     }
 

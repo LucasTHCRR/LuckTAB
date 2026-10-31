@@ -38,6 +38,7 @@
 #  %lucktab_suffix%        - rank suffix
 #  %lucktab_color%         - rank name color
 #  %lucktab_rank_display%  - prefix + color + group name + suffix
+#  %lucktab_icon_<name>%   - an icon from the icons section below (:name: works too), LuckTAB lines only
 #  %anim_<name>%           - the current frame of an animation defined below
 #  %chatPrefix%            - rank prefix (chat only)
 #  %chatSuffix%            - rank suffix (chat only)
@@ -56,7 +57,7 @@
 # ══════════════════════════════════════════════
 
 # Lets updates add new options to this file. Leave it alone.
-config-version: 2
+config-version: 3
 
 # ── Ping Colors ───────────────────────────────
 # Thresholds for %lucktab_ping_colored%
@@ -74,6 +75,29 @@ ping-icons:
   50: "&a▌▌▌"
   100: "&e▌▌&8▌"
   300: "&c▌&8▌▌"
+
+# ── Icons ─────────────────────────────────────
+# Write :name: anywhere, in a LuckPerms prefix too, or %lucktab_icon_name% in a line, and it
+# turns into the symbol. Names without an icon stay as they are.
+#
+# AUTOMATIC: LuckTAB reads the glyphs from your resource pack, the picture name is the icon
+# name (rank_owner.png in the pack = :rank_owner:). It uses the pack from server.properties,
+# or set "pack" to a URL, a zip or a folder. Only pictures with exactly one character count.
+icons-auto:
+  enabled: true
+  pack: ""
+  # With ItemsAdder installed its font images (:name:) work through its API
+  itemsadder: true
+  # With Nexo or Oraxen installed their glyph ids work as :id:
+  nexo-oraxen: true
+
+# Own icons on top of that, they win over the pack. A resource pack glyph is its private use
+# character, e.g. "\uE001" (works in the default font).
+icons:
+  star: "&e★"
+  heart: "&c❤"
+  crown: "&6♛"
+  # rank_owner: "\uE001"
 
 # ── AFK ───────────────────────────────────────
 # Reads the AFK state from EssentialsX, CMI or Purpur, whichever is installed.

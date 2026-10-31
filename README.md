@@ -146,6 +146,7 @@ slowly cycles through its range.
 | `%lucktab_color%` | The name color of the rank |
 | `%lucktab_rank_display%` | Prefix, color, group name and suffix in one |
 | `%lucktab_ping_icon%` | Ping symbol from the `ping-icons` section |
+| `%lucktab_icon_<name>%` | Icon from the `icons` section or the resource pack, only inside LuckTAB lines and prefixes (`:name:` works too) |
 | `%lucktab_tps%` | Server TPS with one decimal (Paper, `-` on Spigot) |
 | `%lucktab_tps_colored%` | TPS, green from 19, yellow from 15, red below |
 | `%lucktab_mspt%` | Average milliseconds per tick (Paper) |
