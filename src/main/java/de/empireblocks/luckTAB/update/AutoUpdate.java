@@ -1,19 +1,30 @@
-package de.empireblocks.luckTAB.update;
+/*
+ * LuckTAB - LuckPerms-based tablist and sidebar plugin
+ * Copyright (C) 2026  LucasTHCR
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 
-import java.util.Set;
+package de.empireblocks.luckTAB.update;
 
 import org.bukkit.Bukkit;
 
 import de.empireblocks.luckTAB.LuckTAB;
-import de.empireblocks.updaterapi.AutoUpdater;
-import de.empireblocks.updaterapi.UpdaterAPI;
-import de.empireblocks.updaterapi.provider.HangarProvider;
-import de.empireblocks.updaterapi.provider.ModrinthProvider;
+import de.empireblocks.updaterapi.PluginUpdates;
 
 // auto-update: true legt eine neuere Version in den Update-Ordner, aktiv wird sie beim naechsten Start
 public final class AutoUpdate {
-
-    private static final String MODRINTH_ID = "MzWKBKRk";
 
     private AutoUpdate() {}
 
@@ -21,27 +32,10 @@ public final class AutoUpdate {
         if (!plugin.getConfig().getBoolean("auto-update", false)) {
             return;
         }
-
-        String version = plugin.getDescription().getVersion();
-        String agent = "LucasTHCR/LuckTAB/" + version + " (https://paperstream.dev)";
-        // Ein Release-Build sieht nur Releases, ein Beta-Build auch Betas
-        Set<String> types = version.toUpperCase().endsWith("-RELEASE") ? Set.of("release") : Set.of("release", "beta");
-
-        plugin.scheduler().runAsync(() -> {
-            try {
-                UpdaterAPI api = UpdaterAPI.builder(version, agent)
-                        .addProvider(new ModrinthProvider(MODRINTH_ID, agent))
-                        .addProvider(new HangarProvider("LucasTHCR", "LuckTAB", agent))
-                        .minecraftVersion(Bukkit.getBukkitVersion().split("-")[0])
-                        .acceptedTypes(types)
-                        .logger(plugin.getLogger())
-                        .build();
-                AutoUpdater updater = new AutoUpdater(api, agent);
-                AutoUpdater.Result result = updater.checkAndStage(plugin.jarFile(), Bukkit.getUpdateFolderFile());
-                updater.logResult(result, plugin.getLogger(), "LuckTAB");
-            } catch (RuntimeException e) {
-                plugin.getLogger().warning("Auto update failed: " + e.getMessage());
-            }
-        });
+        PluginUpdates.autoUpdate(
+                PluginUpdates.of("LuckTAB", "LucasTHCR", plugin.getDescription().getVersion(), plugin.jarFile(),
+                                Bukkit.getUpdateFolderFile(), plugin.getLogger())
+                        .contactUrl("https://paperstream.dev").modrinth("MzWKBKRk").hangar("LucasTHCR", "LuckTAB"),
+                plugin.scheduler()::runAsync);
     }
 }

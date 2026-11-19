@@ -1,3 +1,21 @@
+/*
+ * LuckTAB - LuckPerms-based tablist and sidebar plugin
+ * Copyright (C) 2026  LucasTHCR
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
 package de.empireblocks.luckTAB.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -79,5 +97,16 @@ class ConfigHistoryTest {
         String once = Files.readString(file);
         ConfigHistory.upgrade(file, ConfigHistoryTest::resource, Logger.getAnonymousLogger());
         assertEquals(once, Files.readString(file));
+    }
+
+    @Test
+    void flatListsDoNotMakeKeysAppearTwice(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("config.yml");
+        String old = new String(resource("config-history/2.9.yml").readAllBytes(), StandardCharsets.UTF_8);
+        // so speichert der Server die Datei nach /lucktab setprefix
+        Files.writeString(file, old.replaceAll("(?m)^  - ", "- ").replace("\nprefixes:\n- ", "\nprefixes:\n- ")
+                + "\nauto-update: true\n");
+        ConfigHistory.upgrade(file, ConfigHistoryTest::resource, Logger.getAnonymousLogger());
+        assertEquals(1, Files.readString(file).split("(?m)^auto-update:", -1).length - 1);
     }
 }

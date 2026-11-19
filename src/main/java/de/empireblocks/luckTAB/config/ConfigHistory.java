@@ -1,12 +1,26 @@
+/*
+ * LuckTAB - LuckPerms-based tablist and sidebar plugin
+ * Copyright (C) 2026  LucasTHCR
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
 package de.empireblocks.luckTAB.config;
 
-import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
-import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.logging.Logger;
 
@@ -28,47 +42,9 @@ public final class ConfigHistory {
 
     private ConfigHistory() {}
 
-    public static Map<Integer, String> shipped(Function<String, InputStream> resources) throws IOException {
-        Map<Integer, String> shipped = new TreeMap<>();
-        for (Map.Entry<Integer, String> entry : HISTORY.entrySet()) {
-            try (InputStream in = resources.apply(entry.getValue())) {
-                if (in == null) {
-                    throw new IOException("missing resource " + entry.getValue());
-                }
-                shipped.put(entry.getKey(), new String(in.readAllBytes(), StandardCharsets.UTF_8));
-            }
-        }
-        return shipped;
-    }
-
-    // 2.8 und 2.9 schrieben "config-version", die updater-api liest "version"
-    static void renameOldMarker(Path file) throws IOException {
-        String text = Files.readString(file, StandardCharsets.UTF_8);
-        if (!text.contains("config-version:") || text.matches("(?s).*(^|\\n)version:.*")) {
-            return;
-        }
-        Files.writeString(file, text.replaceFirst("(^|\\n)config-version:", "$1version:"), StandardCharsets.UTF_8);
-    }
-
     public static void upgrade(Path file, Function<String, InputStream> resources, Logger logger) {
-        if (!Files.isRegularFile(file)) {
-            return;
-        }
-        try {
-            renameOldMarker(file);
-            VersionedUpgrader.Result result = VersionedUpgrader.upgrade(file, shipped(resources));
-            if (result.failure() != null) {
-                logger.warning("config.yml could not be updated automatically (" + result.failure()
-                        + "). Your file is unchanged.");
-            } else if (!result.added().isEmpty()) {
-                logger.info("Added " + result.added().size() + " new option(s) to config.yml: "
-                        + String.join(", ", result.added()) + ". Your previous file is kept as config.yml.bak.");
-            } else if (result.fromVersion() < result.toVersion()) {
-                logger.info("config.yml was already complete, its version marker is now up to date.");
-            }
-        } catch (IOException e) {
-            logger.warning("config.yml could not be updated automatically (" + e.getMessage()
-                    + "). Your file is unchanged.");
-        }
+        // 2.8 und 2.9 schrieben "config-version", die updater-api liest "version"
+        VersionedUpgrader.Result result = VersionedUpgrader.upgradeFromResources(file, resources, HISTORY, "config-version");
+        VersionedUpgrader.log(result, logger, "config.yml");
     }
 }

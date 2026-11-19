@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- config.yml upgrades added options a second time when the file held a list written with the
+  dash at the key's indentation, which is how the server saves it after `/lucktab setprefix`.
+  This comes with updater-api 1.7.0.
+
+### Changed
+
+- The update notice and `auto-update` use the same code from the updater-api.
+- config.yml keeps one backup per version the file started from, `config.yml.bak-<version>`,
+  next to the latest `config.yml.bak`.
+
 ## 3.0.0-RELEASE
 
 LuckTAB passed 3,000 downloads on Modrinth, thank you all. This release is named after that.
