@@ -19,10 +19,7 @@
 package de.empireblocks.luckTAB;
 
 import java.io.File;
-import java.io.IOException;
-import java.io.InputStream;
 import java.lang.reflect.Field;
-import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -33,7 +30,7 @@ import java.util.logging.Level;
 
 import de.empireblocks.luckTAB.command.LuckTabCommand;
 import de.empireblocks.luckTAB.command.ToggleCommand;
-import de.empireblocks.luckTAB.config.ConfigUpgrader;
+import de.empireblocks.luckTAB.config.ConfigHistory;
 import de.empireblocks.luckTAB.display.BelowNameDisplay;
 import de.empireblocks.luckTAB.display.FakeTabEntries;
 import de.empireblocks.luckTAB.display.SidebarDisplay;
@@ -44,9 +41,12 @@ import de.empireblocks.luckTAB.listener.LegacyChatListener;
 import de.empireblocks.luckTAB.listener.PaperChatListener;
 import de.empireblocks.luckTAB.listener.PlayerConnectionListener;
 import de.empireblocks.luckTAB.listener.PlayerStateListener;
+import de.empireblocks.luckTAB.display.PacketSidebar;
+import de.empireblocks.luckTAB.display.WorldTabFilter;
 import de.empireblocks.luckTAB.migration.LuckPermsMigrator;
 import de.empireblocks.luckTAB.rank.RankRegistry;
 import de.empireblocks.luckTAB.text.TextRenderer;
+import de.empireblocks.luckTAB.update.AutoUpdate;
 import de.empireblocks.luckTAB.update.UpdateChecker;
 import de.empireblocks.luckTAB.util.Afk;
 import de.empireblocks.luckTAB.util.Bedrock;
@@ -71,6 +71,7 @@ import org.bukkit.scoreboard.Scoreboard;
 public final class LuckTAB extends JavaPlugin {
 
     private static final long INTERVAL_ANIMATION = 2L;
+    private static final long INTERVAL_PLAIN = 10L;
 
     private static final long INTERVAL_STATIC = 40L;
     private static final int BSTATS_PLUGIN_ID = 32022;
@@ -101,8 +102,11 @@ public final class LuckTAB extends JavaPlugin {
     private Toggles toggles;
     private Benchmark benchmark;
     private SchedulerAdapter scheduler;
+    private WorldTabFilter worldFilter;
+    private PacketSidebar packetSidebar;
 
     private SchedulerAdapter.Task animationTask;
+    private long animationInterval = INTERVAL_ANIMATION;
     private SchedulerAdapter.Task staticTask;
     private EventSubscription<?> luckPermsSubscription;
 
@@ -157,14 +161,20 @@ public final class LuckTAB extends JavaPlugin {
 
         ranks = new RankRegistry(luckPerms, getLogger());
         text = new TextRenderer(this, ranks, placeholderApi);
-        ranks.setIconizer(text.icons()::apply);
+        text.icons().setLogger(getLogger());
+        ranks.setIconizer(text.icons()::applyWarn);
         tabList = new TabListDisplay(this, text, ranks);
+        worldFilter = new WorldTabFilter(this);
         teams = new TeamDisplay(this, text, ranks);
         sidebar = new SidebarDisplay(this, text, toggles, componentScores, numberFormats);
         belowName = new BelowNameDisplay(this, text);
         updateChecker = new UpdateChecker(getDescription().getVersion(), getLogger());
         if (protocolLib && scoreboards) {
             fakeEntries = new FakeTabEntries(this, text);
+        }
+        if (protocolLib && !scoreboards && paper) {
+            packetSidebar = new PacketSidebar(this, text, sidebar, toggles);
+            getLogger().info("ProtocolLib found - the sidebar is sent as packets on Folia.");
         }
 
         ranks.load(getConfig());
@@ -184,32 +194,12 @@ public final class LuckTAB extends JavaPlugin {
             new Metrics(this, BSTATS_PLUGIN_ID);
         }
         scheduler.runAsync(updateChecker::check);
+        AutoUpdate.run(this);
     }
 
     // Tops up config.yml with whatever a newer build added, before it is read.
     private void upgradeConfigFile() {
-        String shipped;
-        try (InputStream in = getResource("config.yml")) {
-            if (in == null) {
-                return;
-            }
-            shipped = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-        } catch (IOException exception) {
-            getLogger().warning("Could not read the bundled config.yml: " + exception.getMessage());
-            return;
-        }
-
-        ConfigUpgrader.Result result = ConfigUpgrader.upgrade(
-                new File(getDataFolder(), "config.yml").toPath(), shipped, ConfigUpgrader.CURRENT_VERSION);
-        if (result.failure() != null) {
-            getLogger().warning("config.yml could not be updated automatically (" + result.failure()
-                    + "). Your file is unchanged.");
-        } else if (!result.added().isEmpty()) {
-            getLogger().info("Added " + result.added().size() + " missing option(s) to config.yml: "
-                    + String.join(", ", result.added()) + ". Your previous file is kept as config.yml.bak.");
-        } else if (result.versionBumped()) {
-            getLogger().info("config.yml was already complete, its version marker is now up to date.");
-        }
+        ConfigHistory.upgrade(new File(getDataFolder(), "config.yml").toPath(), this::getResource, getLogger());
     }
 
     private void loadBedrock(boolean announce) {
@@ -240,7 +230,7 @@ public final class LuckTAB extends JavaPlugin {
     // The toggle alias is whatever the config calls it, so it cannot come from plugin.yml. It is
     // registered once at startup: the command map has no reliable way to drop a command again.
     private void registerToggleAlias() {
-        if (!scoreboards || !getConfig().getBoolean("scoreboard.toggle-enabled", true)) {
+        if ((!scoreboards && packetSidebar == null) || !getConfig().getBoolean("scoreboard.toggle-enabled", true)) {
             return;
         }
 
@@ -392,8 +382,17 @@ public final class LuckTAB extends JavaPlugin {
         });
     }
 
+    // Gradients and %anim_% need the fast tick. Without them the ping and
+    // the counters are all that changes, and they do not need ten renders per second.
+    private long chooseAnimationInterval() {
+        String config = getConfig().saveToString();
+        boolean animated = config.contains("<gradient:") || config.contains("%anim_");
+        return animated ? INTERVAL_ANIMATION : INTERVAL_PLAIN;
+    }
+
     private void startTasks() {
         cancelTasks();
+        animationInterval = chooseAnimationInterval();
 
         if (!scoreboards) {
             startFoliaTasks();
@@ -402,8 +401,8 @@ public final class LuckTAB extends JavaPlugin {
 
         animationTask = scheduler.globalTimer(() -> {
             text.advanceGradient();
-            text.advanceTick(INTERVAL_ANIMATION);
-            boolean bedrockRound = text.tick() % bedrockInterval < INTERVAL_ANIMATION;
+            text.advanceTick(animationInterval);
+            boolean bedrockRound = text.tick() % bedrockInterval < animationInterval;
             Predicate<Player> due = player -> bedrockRound || !Bedrock.is(player);
 
             long start = System.nanoTime();
@@ -425,7 +424,7 @@ public final class LuckTAB extends JavaPlugin {
             benchmark.record("tab-list", afterTab - start);
             benchmark.record("sidebar", afterSidebar - afterTab);
             benchmark.record("name-tags", System.nanoTime() - afterSidebar);
-        }, INTERVAL_ANIMATION, INTERVAL_ANIMATION);
+        }, animationInterval, animationInterval);
 
         staticTask = scheduler.globalTimer(() -> {
             long start = System.nanoTime();
@@ -451,16 +450,19 @@ public final class LuckTAB extends JavaPlugin {
     private void startFoliaTasks() {
         animationTask = scheduler.globalTimer(() -> {
             text.advanceGradient();
-            text.advanceTick(INTERVAL_ANIMATION);
+            text.advanceTick(animationInterval);
             for (Player player : Bukkit.getOnlinePlayers()) {
                 scheduler.runAtEntity(player, () -> {
                     long start = System.nanoTime();
                     tabList.updateListName(player);
                     tabList.updateHeaderFooter(player);
                     benchmark.record("tab-list", System.nanoTime() - start);
+                    if (packetSidebar != null) {
+                        packetSidebar.update(player);
+                    }
                 });
             }
-        }, INTERVAL_ANIMATION, INTERVAL_ANIMATION);
+        }, animationInterval, animationInterval);
 
         staticTask = scheduler.globalTimer(() -> {
             long start = System.nanoTime();
@@ -530,13 +532,17 @@ public final class LuckTAB extends JavaPlugin {
     }
 
     public void toggleSidebar(Player player) {
-        if (!scoreboards) {
-            player.sendMessage(text.parse("&cThe scoreboard is not available on Folia."));
+        if (!scoreboards && packetSidebar == null) {
+            player.sendMessage(text.parse("&cThe scoreboard is not available on Folia without ProtocolLib."));
             return;
         }
         boolean visible = toggles.toggle(player.getUniqueId());
         toggles.save();
-        sidebar.update(player);
+        if (scoreboards) {
+            sidebar.update(player);
+        } else {
+            packetSidebar.update(player);
+        }
         player.sendMessage(text.parse(visible
                 ? getConfig().getString("scoreboard.toggle-message-shown", "&aScoreboard shown.")
                 : getConfig().getString("scoreboard.toggle-message-hidden", "&7Scoreboard hidden.")));
@@ -551,6 +557,7 @@ public final class LuckTAB extends JavaPlugin {
         loadBedrock(false);
         tabList.clearCaches();
         startTasks();
+        worldFilter.syncAll();
 
         if (!scoreboards) {
             ranks.clearCache();
@@ -614,6 +621,18 @@ public final class LuckTAB extends JavaPlugin {
 
     public boolean scoreboards() {
         return scoreboards;
+    }
+
+    public java.io.File jarFile() {
+        return getFile();
+    }
+
+    public PacketSidebar packetSidebar() {
+        return packetSidebar;
+    }
+
+    public WorldTabFilter worldFilter() {
+        return worldFilter;
     }
 
     public SchedulerAdapter scheduler() {

@@ -19,6 +19,7 @@
 package de.empireblocks.luckTAB.migration;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 import de.empireblocks.luckTAB.LuckTAB;
@@ -108,7 +109,12 @@ public final class LuckPermsMigrator {
         int imported = 0;
         int skipped = 0;
 
-        for (Group group : luckPerms.getGroupManager().getLoadedGroups()) {
+        // Highest LuckPerms weight first, that is the order the prefixes list is read in
+        List<Group> groups = new ArrayList<>(luckPerms.getGroupManager().getLoadedGroups());
+        groups.sort(Comparator.comparingInt((Group group) -> group.getWeight().orElse(0)).reversed()
+                .thenComparing(Group::getName));
+
+        for (Group group : groups) {
             String prefix = group.getCachedData().getMetaData().getPrefix();
             if (prefix == null || prefix.isEmpty()) {
                 sender.sendMessage(plugin.text().parse("&7[LuckTAB] Skipped (no prefix): &f" + group.getName()));

@@ -54,5 +54,6 @@ public final class PlayerStateListener implements Listener {
     @EventHandler
     public void onWorldChange(PlayerChangedWorldEvent event) {
         plugin.refreshPlayer(event.getPlayer());
+        plugin.worldFilter().sync(event.getPlayer());
     }
 }

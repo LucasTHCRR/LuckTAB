@@ -45,7 +45,17 @@ public final class LegacyChatListener extends ChatFormatter implements Listener 
         }
 
         String format = buildFormat(event.getPlayer(), MESSAGE_SENTINEL);
+        format = gradientsAround(format);
         format = plugin.text().hexToLegacy(format);
         event.setFormat(format.replace(MESSAGE_SENTINEL, "%2$s"));
+    }
+
+    // Gradients written straight into chatFormat, with the message kept out of the colouring
+    private String gradientsAround(String format) {
+        String[] parts = format.split(java.util.regex.Pattern.quote(MESSAGE_SENTINEL), -1);
+        for (int i = 0; i < parts.length; i++) {
+            parts[i] = plugin.text().gradient(parts[i], plugin.text().gradientOffset());
+        }
+        return String.join(MESSAGE_SENTINEL, parts);
     }
 }

@@ -59,6 +59,10 @@ public final class LuckTabExpansion extends PlaceholderExpansion {
 
     @Override
     public String onPlaceholderRequest(Player player, String params) {
+        if (params.startsWith("icon_")) {
+            String icon = plugin.text().icons().get(params.substring("icon_".length()));
+            return icon == null ? null : plugin.text().parse(icon);
+        }
         if (player == null) {
             return "";
         }

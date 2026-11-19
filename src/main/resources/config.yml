@@ -38,7 +38,7 @@
 #  %lucktab_suffix%        - rank suffix
 #  %lucktab_color%         - rank name color
 #  %lucktab_rank_display%  - prefix + color + group name + suffix
-#  %lucktab_icon_<name>%   - an icon from the icons section below (:name: works too), LuckTAB lines only
+#  %lucktab_icon_<name>%   - an icon from the icons section below (:name: works too)
 #  %anim_<name>%           - the current frame of an animation defined below
 #  %chatPrefix%            - rank prefix (chat only)
 #  %chatSuffix%            - rank suffix (chat only)
@@ -56,8 +56,12 @@
 #  This needs PlaceholderAPI.
 # ══════════════════════════════════════════════
 
+# Downloads a newer LuckTAB on its own and puts it in the update folder, it is applied at the
+# next restart. Off by default. A release build only looks at releases, a beta build at both.
+auto-update: false
+
 # Lets updates add new options to this file. Leave it alone.
-config-version: 3
+version: 4
 
 # ── Ping Colors ───────────────────────────────
 # Thresholds for %lucktab_ping_colored%
@@ -137,7 +141,7 @@ animations:
 
 # ── Tab-List ──────────────────────────────────
 tab-list:
-  # If true: players only see others in the same world
+  # If true: players only see others from the same world in the tab list
   show-only-same-world: false
 
   # Text behind the player name in the tab list, e.g. the ping.
@@ -318,6 +322,15 @@ scoreboard:
       # numbers:
       #   - ""
       #   - "&8→"
+    # Example of a sidebar with pages. Each page replaces the lines, and may also set its own
+    # title and numbers. page-interval is in ticks, the pages change on their own.
+    # lobby:
+    #   title: "&6&lMyServer"
+    #   page-interval: 200
+    #   pages:
+    #     - lines: ["", "&7Rank: %lucktab_rank%", "&7Online: &f%server_online%", ""]
+    #     - title: "&b&lStats"
+    #       lines: ["", "&7Ping: %lucktab_ping_colored%", "&7TPS: %lucktab_tps_colored%", ""]
     # Example of a staff-only scoreboard:
     # staff:
     #   permission: lucktab.staff

@@ -7,7 +7,7 @@
 
     <groupId>de.empireblocks</groupId>
     <artifactId>LuckTAB</artifactId>
-    <version>2.9.0-RELEASE</version>
+    <version>3.0.0-RELEASE</version>
     <packaging>jar</packaging>
 
     <name>LuckTAB</name>
@@ -41,6 +41,10 @@
                     <createDependencyReducedPom>false</createDependencyReducedPom>
                     <relocations>
                         <relocation>
+                            <pattern>de.empireblocks.updaterapi</pattern>
+                            <shadedPattern>de.empireblocks.luckTAB.updaterapi</shadedPattern>
+                        </relocation>
+                        <relocation>
                             <pattern>org.bstats</pattern>
                             <shadedPattern>de.empireblocks.luckTAB.metrics</shadedPattern>
                         </relocation>
@@ -61,6 +65,16 @@
             <resource>
                 <directory>src/main/resources</directory>
                 <filtering>true</filtering>
+                <excludes>
+                    <exclude>config-history/**</exclude>
+                </excludes>
+            </resource>
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>false</filtering>
+                <includes>
+                    <include>config-history/**</include>
+                </includes>
             </resource>
         </resources>
     </build>
@@ -79,12 +93,23 @@
             <url>https://repo.dmulloy2.net/repository/public/</url>
         </repository>
         <repository>
+            <id>codeberg-lucasthcr</id>
+            <url>https://codeberg.org/api/packages/LucasTHCR/maven</url>
+        </repository>
+        <repository>
             <id>placeholderapi-repo</id>
             <url>https://repo.extendedclip.com/content/repositories/placeholderapi/</url>
         </repository>
     </repositories>
 
     <dependencies>
+        <!-- Config upgrader and auto updater, shaded in and relocated -->
+        <dependency>
+            <groupId>de.empireblocks</groupId>
+            <artifactId>updater-api</artifactId>
+            <version>1.6.0</version>
+        </dependency>
+
         <!-- Paper API -->
         <dependency>
             <groupId>io.papermc.paper</groupId>

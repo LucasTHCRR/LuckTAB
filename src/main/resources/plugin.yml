@@ -44,3 +44,6 @@ permissions:
   lucktab.benchmark:
     description: Allows using /lucktab benchmark
     default: op
+  lucktab.icons:
+    description: Allows using /lucktab icons
+    default: op

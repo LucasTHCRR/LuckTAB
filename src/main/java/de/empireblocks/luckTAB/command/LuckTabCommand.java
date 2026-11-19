@@ -36,9 +36,10 @@ import org.bukkit.entity.Player;
 public final class LuckTabCommand implements TabExecutor {
 
     private static final List<String> SUB_COMMANDS =
-            List.of("reload", "migrate", "toggle", "setprefix", "setsuffix", "benchmark");
+            List.of("reload", "migrate", "toggle", "setprefix", "setsuffix", "benchmark", "icons");
     private static final List<String> DIRECTIONS = List.of("to-luckperms", "from-luckperms");
 
+    private static final int ICONS_LINE_LENGTH = 90;
     private static final int PREFIX_ENTRY_PARTS = 4;
     private static final int PREFIX_FIELD = 1;
     private static final int SUFFIX_FIELD = 2;
@@ -63,6 +64,7 @@ public final class LuckTabCommand implements TabExecutor {
             case "reload" -> reload(sender);
             case "toggle" -> toggle(sender);
             case "benchmark" -> benchmark(sender);
+            case "icons" -> icons(sender);
             case "migrate" -> migrate(sender, args.length > 1 ? args[1] : "");
             case "setprefix" -> setField(sender, args, PREFIX_FIELD, "prefix");
             case "setsuffix" -> setField(sender, args, SUFFIX_FIELD, "suffix");
@@ -126,6 +128,32 @@ public final class LuckTabCommand implements TabExecutor {
             return;
         }
         plugin.toggleSidebar(player);
+    }
+
+    private void icons(CommandSender sender) {
+        if (!sender.hasPermission("lucktab.icons")) {
+            deny(sender);
+            return;
+        }
+
+        Map<String, String> icons = plugin.text().icons().all();
+        if (icons.isEmpty()) {
+            sender.sendMessage(plugin.text().parse("&6LuckTAB &7- no icons defined. Add some to the icons section."));
+            return;
+        }
+
+        sender.sendMessage(plugin.text().parse("&6LuckTAB &7- &f" + icons.size() + " &7icons:"));
+        StringBuilder line = new StringBuilder();
+        for (Map.Entry<String, String> icon : icons.entrySet()) {
+            line.append("&8:&7").append(icon.getKey()).append("&8: ").append(icon.getValue()).append("&r  ");
+            if (line.length() > ICONS_LINE_LENGTH) {
+                sender.sendMessage(plugin.text().parse(line.toString().trim()));
+                line.setLength(0);
+            }
+        }
+        if (line.length() > 0) {
+            sender.sendMessage(plugin.text().parse(line.toString().trim()));
+        }
     }
 
     private void benchmark(CommandSender sender) {
@@ -220,6 +248,7 @@ public final class LuckTabCommand implements TabExecutor {
         sender.sendMessage(plugin.text().parse("&f/lucktab setprefix <group> <prefix> &7- Change a rank prefix"));
         sender.sendMessage(plugin.text().parse("&f/lucktab setsuffix <group> <suffix> &7- Change a rank suffix"));
         sender.sendMessage(plugin.text().parse("&f/lucktab benchmark &7- Show update timings"));
+        sender.sendMessage(plugin.text().parse("&f/lucktab icons &7- List the available icons"));
         sender.sendMessage(plugin.text().parse("&f/lucktab migrate to-luckperms &7- Push prefixes to LuckPerms"));
         sender.sendMessage(plugin.text().parse("&f/lucktab migrate from-luckperms &7- Pull prefixes from LuckPerms"));
     }

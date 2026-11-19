@@ -23,6 +23,7 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
@@ -47,8 +48,9 @@ public final class RankRegistry {
     private final LuckPerms luckPerms;
     private final Logger logger;
 
-    private final Map<String, RankEntry> ranks = new LinkedHashMap<>();
-    private final Map<String, String> badges = new LinkedHashMap<>();
+    // Replaced as a whole on reload, so the chat thread never reads a half filled map
+    private volatile Map<String, RankEntry> ranks = Map.of();
+    private volatile Map<String, String> badges = Map.of();
     private final Map<UUID, RankEntry> cache = new ConcurrentHashMap<>();
     private final Map<UUID, List<String>> groupCache = new ConcurrentHashMap<>();
     private volatile UnaryOperator<String> iconizer = text -> text;
@@ -61,8 +63,8 @@ public final class RankRegistry {
     }
 
     public void load(FileConfiguration config) {
-        ranks.clear();
-        badges.clear();
+        Map<String, RankEntry> newRanks = new LinkedHashMap<>();
+        Map<String, String> newBadges = new LinkedHashMap<>();
         prefixSource = config.getString("prefix-source", "lucktab").toLowerCase();
 
         int order = 0;
@@ -72,7 +74,7 @@ public final class RankRegistry {
                 logger.warning("Malformed prefix entry (expected group;prefix;suffix;color): " + entry);
                 continue;
             }
-            ranks.put(parts[0].trim(),
+            newRanks.put(parts[0].trim(),
                     new RankEntry(parts[0].trim(), parts[1].trim(), parts[2].trim(), parts[3].trim(), order++));
         }
 
@@ -83,8 +85,10 @@ public final class RankRegistry {
                 logger.warning("Malformed badge entry (expected group;badge): " + entry);
                 continue;
             }
-            badges.put(parts[0].trim(), parts[1].trim());
+            newBadges.put(parts[0].trim(), parts[1].trim());
         }
+        ranks = Collections.unmodifiableMap(newRanks);
+        badges = Collections.unmodifiableMap(newBadges);
     }
 
     // Badges for every group a player is in, in the order they are listed in the config, so that

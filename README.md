@@ -60,6 +60,7 @@ still for them. They can also get their own sidebar and header/footer design wit
 | `/lucktab toggle`, `/sidebar`, `/sb` | Show or hide your own sidebar, remembered across rejoins | `lucktab.toggle` |
 | `/lucktab setprefix <group> <prefix>` | Change a rank prefix in game and reload | `lucktab.edit` |
 | `/lucktab setsuffix <group> <suffix>` | Change a rank suffix in game and reload | `lucktab.edit` |
+| `/lucktab icons` | List the available icons | `lucktab.icons` |
 | `/lucktab benchmark` | What the updates cost, in microseconds per section | `lucktab.benchmark` |
 | `/lucktab migrate to-luckperms` | Write the configured prefixes into LuckPerms groups | `lucktab.migrate` |
 | `/lucktab migrate from-luckperms` | Read the prefixes of all LuckPerms groups back into the config | `lucktab.migrate` |
@@ -146,7 +147,7 @@ slowly cycles through its range.
 | `%lucktab_color%` | The name color of the rank |
 | `%lucktab_rank_display%` | Prefix, color, group name and suffix in one |
 | `%lucktab_ping_icon%` | Ping symbol from the `ping-icons` section |
-| `%lucktab_icon_<name>%` | Icon from the `icons` section or the resource pack, only inside LuckTAB lines and prefixes (`:name:` works too) |
+| `%lucktab_icon_<name>%` | Icon from the `icons` section or the resource pack (`:name:` works too in LuckTAB lines and prefixes) |
 | `%lucktab_tps%` | Server TPS with one decimal (Paper, `-` on Spigot) |
 | `%lucktab_tps_colored%` | TPS, green from 19, yellow from 15, red below |
 | `%lucktab_mspt%` | Average milliseconds per tick (Paper) |

@@ -1,5 +1,40 @@
 # Changelog
 
+## 3.0.0-RELEASE
+
+LuckTAB passed 3,000 downloads on Modrinth, thank you all. This release is named after that.
+
+### Added
+
+- Sidebar pages. A design can list `pages`, each with its own lines and optionally its own title
+  and numbers, and `page-interval` (ticks) decides how long a page stays. See the example in the config.
+- The sidebar on Folia. With ProtocolLib installed it is sent as packets, with the same designs,
+  pages, conditional lines and `/sidebar` toggle. Name tags and below-name stay off on Folia.
+- `/lucktab icons` lists every icon with its symbol (`lucktab.icons`).
+- `%lucktab_icon_<name>%` is part of the PlaceholderAPI expansion now, so other plugins can use it.
+- A prefix with a `:name:` that has no icon is logged once as a warning.
+- `tab-list.show-only-same-world` works: players in another world are hidden from the tab list.
+- `auto-update` in the config (off by default): downloads a newer version into the update folder,
+  it is applied at the next restart. A release build only follows releases, a beta build both.
+
+### Changed
+
+- `/lucktab migrate from-luckperms` sorts the groups by their LuckPerms weight, highest first.
+- Without gradients and `%anim_...%` in the config the displays refresh every 10 ticks instead of
+  every 2, which costs a lot less on big servers.
+- config.yml is upgraded with the VersionedUpgrader of the updater-api now. It only adds what a
+  release really brought, so options you deleted stay deleted. The old `config-version` marker
+  becomes `version`.
+- The rank list is replaced as a whole on reload, so the chat thread never reads a half built list.
+
+### Fixed
+
+- Gradients written directly into `chatFormat` showed as plain text on Spigot.
+
+Tested on Spigot 1.21.11 (world filter, config upgrade from every older release, pages, gradient chat, `/lucktab icons`), Folia 1.21.11 with
+ProtocolLib 5.4.0 (packet sidebar and pages) and Paper 26.3 with ViaVersion. Not tested: Bedrock
+players on the packet sidebar and the ItemsAdder and Oraxen hooks.
+
 ## 2.9.0-RELEASE
 
 ### Added

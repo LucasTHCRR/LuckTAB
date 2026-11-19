@@ -52,6 +52,7 @@ public final class PlayerConnectionListener implements Listener {
         plugin.scheduler().runAtEntityLater(player, () -> {
             if (player.isOnline()) {
                 plugin.refreshPlayer(player);
+                plugin.worldFilter().sync(player);
             }
         }, JOIN_DELAY_TICKS);
     }
@@ -62,6 +63,10 @@ public final class PlayerConnectionListener implements Listener {
         String name = player.getName();
 
         plugin.forget(player.getUniqueId());
+        plugin.worldFilter().forget(player);
+        if (plugin.packetSidebar() != null) {
+            plugin.packetSidebar().forget(player.getUniqueId());
+        }
 
         if (plugin.scoreboards()) {
             Bukkit.getScheduler().runTaskLater(plugin, () -> plugin.teams().removeEntryEverywhere(name), QUIT_DELAY_TICKS);

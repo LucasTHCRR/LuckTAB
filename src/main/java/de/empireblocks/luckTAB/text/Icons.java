@@ -16,6 +16,7 @@ import java.util.regex.Pattern;
 public final class Icons {
 
     private static final Pattern COLON_NAME = Pattern.compile(":([A-Za-z0-9_\\-]+):");
+    private static final Pattern UNRESOLVED = Pattern.compile(":([A-Za-z_][A-Za-z0-9_\\-]*):");
     private static final String PERCENT_PREFIX = "%lucktab_icon_";
 
     private volatile Map<String, String> manual = Map.of();
@@ -23,13 +24,43 @@ public final class Icons {
     private volatile Map<String, String> plugins = Map.of();
     private volatile Map<String, String> icons = Map.of();
     private volatile java.util.function.UnaryOperator<String> external = text -> text;
+    private final java.util.Set<String> warned = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private volatile java.util.logging.Logger logger;
 
     /** Replacement from another plugin's API, applied after our own icons (ItemsAdder). */
     public void setExternal(java.util.function.UnaryOperator<String> external) {
         this.external = external == null ? text -> text : external;
     }
 
+    public void setLogger(java.util.logging.Logger logger) {
+        this.logger = logger;
+    }
+
+    public Map<String, String> all() {
+        return new java.util.TreeMap<>(icons);
+    }
+
+    public String get(String name) {
+        return icons.get(name.toLowerCase(Locale.ROOT));
+    }
+
+    // For rank prefixes: a :name: that stays unresolved is most likely a typo, so it is logged once
+    public String applyWarn(String text) {
+        String result = apply(text);
+        if (result != null && logger != null && result.indexOf(':') >= 0) {
+            Matcher matcher = UNRESOLVED.matcher(result);
+            while (matcher.find()) {
+                if (warned.add(matcher.group(1).toLowerCase(Locale.ROOT))) {
+                    logger.warning("Icon :" + matcher.group(1) + ": has no definition, it stays as text. "
+                            + "Add it to the icons section or check the resource pack.");
+                }
+            }
+        }
+        return result;
+    }
+
     public void load(ConfigurationSection section) {
+        warned.clear();
         Map<String, String> loaded = new HashMap<>();
         if (section != null) {
             for (String key : section.getKeys(false)) {

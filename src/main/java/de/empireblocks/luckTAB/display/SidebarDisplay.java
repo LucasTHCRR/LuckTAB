@@ -30,6 +30,7 @@ import de.empireblocks.luckTAB.text.TextRenderer;
 import de.empireblocks.luckTAB.util.Toggles;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.MemoryConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scoreboard.Criteria;
@@ -42,6 +43,9 @@ import org.bukkit.scoreboard.Team;
 
 @SuppressWarnings("deprecation")
 public final class SidebarDisplay {
+
+    private static final int MIN_PAGE_TICKS = 20;
+    private static final int DEFAULT_PAGE_TICKS = 200;
 
     private static final String OBJECTIVE_NAME = "lucktab_sidebar";
     private static final String ROW_TEAM_PREFIX = "lt_row_";
@@ -74,7 +78,7 @@ public final class SidebarDisplay {
         this.numberFormats = numberFormats;
     }
 
-    private ConfigurationSection design(Player player) {
+    ConfigurationSection design(Player player) {
         ConfigurationSection sidebar = plugin.getConfig().getConfigurationSection("scoreboard");
         if (sidebar == null || !sidebar.getBoolean("enabled", true)) {
             return null;
@@ -82,9 +86,35 @@ public final class SidebarDisplay {
 
         ConfigurationSection designs = sidebar.getConfigurationSection("designs");
         if (designs == null) {
-            return sidebar;
+            return page(sidebar);
         }
-        return Designs.select(designs, player);
+        return page(Designs.select(designs, player));
+    }
+
+    // A design with "pages" shows one page after the other. The current page is laid over the design,
+    // so a page only has to name what differs: its lines, and optionally its title and numbers.
+    private ConfigurationSection page(ConfigurationSection design) {
+        if (design == null) {
+            return null;
+        }
+        List<Map<?, ?>> pages = design.getMapList("pages");
+        if (pages.isEmpty()) {
+            return design;
+        }
+
+        int interval = Math.max(MIN_PAGE_TICKS, design.getInt("page-interval", DEFAULT_PAGE_TICKS));
+        Map<?, ?> current = pages.get((int) ((text.tick() / interval) % pages.size()));
+
+        MemoryConfiguration view = new MemoryConfiguration();
+        for (String key : design.getKeys(false)) {
+            if (!key.equals("pages") && !key.equals("lines")) {
+                view.set(key, design.get(key));
+            }
+        }
+        for (Map.Entry<?, ?> entry : current.entrySet()) {
+            view.set(String.valueOf(entry.getKey()), entry.getValue());
+        }
+        return view;
     }
 
     // The board a player's name tags live on. It exists even while the sidebar is switched off,
@@ -137,7 +167,7 @@ public final class SidebarDisplay {
     // Conditional lines: a line that carries a placeholder and renders to nothing, to a zero or to
     // "null" is dropped entirely instead of leaving a gap. Lines without a placeholder - the empty
     // spacer rows - always stay.
-    private List<String> visibleLines(ConfigurationSection design, Player player) {
+    List<String> visibleLines(ConfigurationSection design, Player player) {
         boolean hideEmpty = design.getBoolean("hide-empty-lines",
                 plugin.getConfig().getBoolean("scoreboard.hide-empty-lines", true));
 
