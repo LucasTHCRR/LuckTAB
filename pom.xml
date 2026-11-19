@@ -105,9 +105,9 @@
     <dependencies>
         <!-- Config upgrader and auto updater, shaded in and relocated -->
         <dependency>
-            <groupId>de.empireblocks</groupId>
+            <groupId>dev.paperstream</groupId>
             <artifactId>updater-api</artifactId>
-            <version>1.7.0</version>
+            <version>1.9.0</version>
         </dependency>
 
         <!-- Paper API -->
