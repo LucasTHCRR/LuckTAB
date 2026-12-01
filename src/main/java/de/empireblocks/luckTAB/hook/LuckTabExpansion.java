@@ -92,7 +92,7 @@ public final class LuckTabExpansion extends PlaceholderExpansion {
             case "badges" -> plugin.ranks().badges(player);
             case "ping_colored" -> plugin.text().pingColorPlaceholder("%lucktab_ping_colored%", player);
             case "tps", "tps_colored", "mspt" -> plugin.text().serverLoadPlaceholders("%lucktab_" + key + "%");
-            case "ping_icon" -> plugin.text().pingIcon(player.getPing());
+            case "ping_icon" -> plugin.text().pingIcon(plugin.text().ping(player));
             case "afk" -> Afk.isAfk(player) ? plugin.text().afkTag() : "";
             case "bedrock" -> String.valueOf(Bedrock.is(player));
             case "platform" -> Bedrock.is(player) ? "Bedrock" : "Java";

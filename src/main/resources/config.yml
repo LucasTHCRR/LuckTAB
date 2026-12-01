@@ -63,6 +63,9 @@ auto-update: false
 # Lets updates add new options to this file. Leave it alone.
 version: 4
 
+# Seconds the shown ping stays the same before it is read again (0 = every update).
+ping-refresh-seconds: 20
+
 # ── Ping Colors ───────────────────────────────
 # Thresholds for %lucktab_ping_colored%
 # good   → green  (&a) - ping <= this value

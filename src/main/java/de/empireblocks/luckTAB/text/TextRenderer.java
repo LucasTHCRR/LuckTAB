@@ -58,6 +58,7 @@ public final class TextRenderer {
 
     private volatile float gradientOffset = 0.0F;
     private volatile long tick;
+    private final java.util.Map<java.util.UUID, long[]> pingCache = new java.util.concurrent.ConcurrentHashMap<>();
     // Players whose text is rendered with animations and gradients held still. Every frame
     // change on a Bedrock sidebar makes Geyser rebuild it, so they get the first frame only.
     private volatile Predicate<Player> still = player -> false;
@@ -152,13 +153,13 @@ public final class TextRenderer {
                 .replace("%world%", player.getWorld().getName())
                 .replace("%server_online%", String.valueOf(Bukkit.getOnlinePlayers().size()))
                 .replace("%server_max_players%", String.valueOf(Bukkit.getMaxPlayers()))
-                .replace("%player_ping%", String.valueOf(player.getPing()));
+                .replace("%player_ping%", String.valueOf(ping(player)));
 
         if (result.contains("%lucktab_tps") || result.contains("%lucktab_mspt%")) {
             result = serverLoadPlaceholders(result);
         }
         if (result.contains("%lucktab_ping_icon%")) {
-            result = result.replace("%lucktab_ping_icon%", pingIcon(player.getPing()));
+            result = result.replace("%lucktab_ping_icon%", pingIcon(ping(player)));
         }
         if (result.contains("%lucktab_afk%")) {
             result = result.replace("%lucktab_afk%", Afk.isAfk(player) ? afkTag() : "");
@@ -266,11 +267,27 @@ public final class TextRenderer {
         }
     }
 
+    // Ping nur alle paar Sekunden neu lesen, sonst springt die Anzeige bei jedem Update
+    public int ping(Player player) {
+        long now = System.currentTimeMillis();
+        long refresh = Math.max(0L, plugin.getConfig().getLong("ping-refresh-seconds", 20L)) * 1000L;
+        long[] entry = pingCache.get(player.getUniqueId());
+        if (entry != null && now - entry[0] < refresh) {
+            return (int) entry[1];
+        }
+        int value = player.getPing();
+        pingCache.put(player.getUniqueId(), new long[] {now, value});
+        if (pingCache.size() > 512) {
+            pingCache.entrySet().removeIf(e -> now - e.getValue()[0] > 600_000L);
+        }
+        return value;
+    }
+
     public String pingColorPlaceholder(String text, Player player) {
         if (!text.contains("%lucktab_ping_colored%")) {
             return text;
         }
-        int ping = player.getPing();
+        int ping = ping(player);
         int good = plugin.getConfig().getInt("ping-colors.good", 50);
         int medium = plugin.getConfig().getInt("ping-colors.medium", 100);
         String color = ping <= good ? "&a" : (ping <= medium ? "&e" : "&c");
