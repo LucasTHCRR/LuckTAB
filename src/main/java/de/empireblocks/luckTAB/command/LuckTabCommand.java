@@ -24,9 +24,13 @@ import java.util.Locale;
 import java.util.Map;
 
 import de.empireblocks.luckTAB.LuckTAB;
+import de.empireblocks.luckTAB.display.Designs;
 import de.empireblocks.luckTAB.migration.LuckPermsMigrator;
 import de.empireblocks.luckTAB.rank.RankEntry;
+import de.empireblocks.luckTAB.util.Afk;
+import de.empireblocks.luckTAB.util.Bedrock;
 import de.empireblocks.luckTAB.util.Benchmark;
+import de.empireblocks.luckTAB.util.Vanish;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -36,9 +40,11 @@ import org.bukkit.entity.Player;
 public final class LuckTabCommand implements TabExecutor {
 
     private static final List<String> SUB_COMMANDS =
-            List.of("reload", "migrate", "toggle", "setprefix", "setsuffix", "benchmark", "icons");
+            List.of("reload", "migrate", "toggle", "setprefix", "setsuffix", "benchmark", "icons",
+                    "announce", "debug");
     private static final List<String> DIRECTIONS = List.of("to-luckperms", "from-luckperms");
 
+    private static final int MAX_ANNOUNCE_SECONDS = 86_400;
     private static final int ICONS_LINE_LENGTH = 90;
     private static final int PREFIX_ENTRY_PARTS = 4;
     private static final int PREFIX_FIELD = 1;
@@ -65,6 +71,8 @@ public final class LuckTabCommand implements TabExecutor {
             case "toggle" -> toggle(sender);
             case "benchmark" -> benchmark(sender);
             case "icons" -> icons(sender);
+            case "announce" -> announce(sender, args);
+            case "debug" -> debug(sender, args);
             case "migrate" -> migrate(sender, args.length > 1 ? args[1] : "");
             case "setprefix" -> setField(sender, args, PREFIX_FIELD, "prefix");
             case "setsuffix" -> setField(sender, args, SUFFIX_FIELD, "suffix");
@@ -86,6 +94,18 @@ public final class LuckTabCommand implements TabExecutor {
         }
         if (args.length == 2 && (args[0].equalsIgnoreCase("setprefix") || args[0].equalsIgnoreCase("setsuffix"))) {
             return matching(groups(), args[1]);
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("announce") && sender.hasPermission("lucktab.announce")) {
+            return matching(List.of("10", "30", "60", "stop"), args[1]);
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("debug") && sender.hasPermission("lucktab.debug")) {
+            List<String> names = new ArrayList<>();
+            for (Player player : Bukkit.getOnlinePlayers()) {
+                if (!(sender instanceof Player viewer) || viewer.canSee(player)) {
+                    names.add(player.getName());
+                }
+            }
+            return matching(names, args[1]);
         }
         return List.of();
     }
@@ -153,6 +173,98 @@ public final class LuckTabCommand implements TabExecutor {
         }
         if (line.length() > 0) {
             sender.sendMessage(plugin.text().parse(line.toString().trim()));
+        }
+    }
+
+    private void announce(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("lucktab.announce")) {
+            deny(sender);
+            return;
+        }
+        if (args.length == 2 && args[1].equalsIgnoreCase("stop")) {
+            sender.sendMessage(plugin.text().parse(plugin.announcements().stop()
+                    ? "&aAnnouncement stopped." : "&7There is no announcement running."));
+            return;
+        }
+
+        int seconds = 0;
+        if (args.length > 2) {
+            try {
+                seconds = Integer.parseInt(args[1]);
+            } catch (NumberFormatException exception) {
+                seconds = 0;
+            }
+        }
+        if (seconds < 1 || seconds > MAX_ANNOUNCE_SECONDS) {
+            sender.sendMessage(plugin.text().parse(
+                    "&6LuckTAB &7- Usage: &f/lucktab announce <seconds> <text> &7or &f/lucktab announce stop"));
+            return;
+        }
+        if (!plugin.getConfig().getBoolean("scoreboard.enabled", true)
+                || (!plugin.scoreboards() && plugin.packetSidebar() == null)) {
+            sender.sendMessage(plugin.text().parse("&cThe sidebar is off, nobody would see the announcement."));
+            return;
+        }
+
+        String message = String.join(" ", List.of(args).subList(2, args.length));
+        plugin.announcements().announce(List.of(message.split("\\s*\\|\\s*")), seconds);
+        sender.sendMessage(plugin.text().parse("&aAnnouncement shown for &f" + seconds + " &aseconds."));
+    }
+
+    private void debug(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("lucktab.debug")) {
+            deny(sender);
+            return;
+        }
+        Player target = args.length > 1 ? Bukkit.getPlayerExact(args[1])
+                : sender instanceof Player self ? self : null;
+        if (target == null) {
+            sender.sendMessage(plugin.text().parse("&6LuckTAB &7- Usage: &f/lucktab debug <online player>"));
+            return;
+        }
+        if (plugin.scheduler().isFolia()) {
+            plugin.scheduler().runAtEntity(target, () -> sendDebug(sender, target));
+        } else {
+            sendDebug(sender, target);
+        }
+    }
+
+    private void sendDebug(CommandSender sender, Player target) {
+        RankEntry rank = plugin.ranks().cached(target);
+        List<String> lines = new ArrayList<>();
+        lines.add("&6LuckTAB &7- &f" + target.getName());
+        lines.add("&7LuckPerms groups: &f" + String.join(", ", plugin.ranks().groupsOf(target)));
+        if (rank == null) {
+            lines.add("&cNo rank, the prefixes list is empty.");
+        } else {
+            lines.add("&7Rank: &f" + rank.group() + " &7position &f" + (rank.sortOrder() + 1)
+                    + " &7prefix &r" + rank.prefix() + "&r");
+            if (plugin.scoreboards()) {
+                lines.add("&7Team: &f" + rank.teamName(plugin.teams().hideNameTag(target),
+                        plugin.teams().showAfk(target)));
+            }
+        }
+        lines.add("&7Prefix source: &f" + plugin.getConfig().getString("prefix-source", "lucktab"));
+        lines.add("&7Platform: &f" + (Bedrock.is(target) ? "Bedrock" : "Java") + " &7World: &f"
+                + target.getWorld().getName() + " &7AFK: &f" + Afk.isAfk(target)
+                + " &7Vanished: &f" + Vanish.isVanished(target));
+        lines.add("&7Sidebar" + (plugin.toggles().hidden(target.getUniqueId()) ? " &c(hidden by the player)" : "") + "&7:");
+        addDesigns(lines, "scoreboard", target);
+        lines.add("&7Header and footer:");
+        addDesigns(lines, "header-footer", target);
+        for (String line : lines) {
+            sender.sendMessage(plugin.text().parse(line));
+        }
+    }
+
+    private void addDesigns(List<String> lines, String section, Player target) {
+        if (!plugin.getConfig().getBoolean(section + ".enabled", true)) {
+            lines.add(" &8- &coff in the config");
+            return;
+        }
+        for (String design : Designs.explain(
+                plugin.getConfig().getConfigurationSection(section + ".designs"), target, plugin.text())) {
+            lines.add(" &8- " + design);
         }
     }
 
@@ -249,6 +361,8 @@ public final class LuckTabCommand implements TabExecutor {
         sender.sendMessage(plugin.text().parse("&f/lucktab setsuffix <group> <suffix> &7- Change a rank suffix"));
         sender.sendMessage(plugin.text().parse("&f/lucktab benchmark &7- Show update timings"));
         sender.sendMessage(plugin.text().parse("&f/lucktab icons &7- List the available icons"));
+        sender.sendMessage(plugin.text().parse("&f/lucktab announce <seconds> <text> &7- Show a message in every sidebar"));
+        sender.sendMessage(plugin.text().parse("&f/lucktab debug [player] &7- Show rank, team and chosen designs"));
         sender.sendMessage(plugin.text().parse("&f/lucktab migrate to-luckperms &7- Push prefixes to LuckPerms"));
         sender.sendMessage(plugin.text().parse("&f/lucktab migrate from-luckperms &7- Pull prefixes from LuckPerms"));
     }

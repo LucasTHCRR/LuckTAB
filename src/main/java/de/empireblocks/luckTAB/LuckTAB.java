@@ -31,10 +31,12 @@ import java.util.logging.Level;
 import de.empireblocks.luckTAB.command.LuckTabCommand;
 import de.empireblocks.luckTAB.command.ToggleCommand;
 import de.empireblocks.luckTAB.config.ConfigHistory;
+import de.empireblocks.luckTAB.display.Announcements;
 import de.empireblocks.luckTAB.display.BelowNameDisplay;
 import de.empireblocks.luckTAB.display.FakeTabEntries;
 import de.empireblocks.luckTAB.display.SidebarDisplay;
 import de.empireblocks.luckTAB.display.TabListDisplay;
+import de.empireblocks.luckTAB.display.TabSorter;
 import de.empireblocks.luckTAB.display.TeamDisplay;
 import de.empireblocks.luckTAB.hook.LuckTabExpansion;
 import de.empireblocks.luckTAB.listener.LegacyChatListener;
@@ -103,6 +105,8 @@ public final class LuckTAB extends JavaPlugin {
     private Benchmark benchmark;
     private SchedulerAdapter scheduler;
     private WorldTabFilter worldFilter;
+    private Announcements announcements;
+    private TabSorter tabSorter;
     private PacketSidebar packetSidebar;
 
     private SchedulerAdapter.Task animationTask;
@@ -166,7 +170,9 @@ public final class LuckTAB extends JavaPlugin {
         tabList = new TabListDisplay(this, text, ranks);
         worldFilter = new WorldTabFilter(this);
         teams = new TeamDisplay(this, text, ranks);
-        sidebar = new SidebarDisplay(this, text, toggles, componentScores, numberFormats);
+        announcements = new Announcements(this);
+        tabSorter = new TabSorter(this);
+        sidebar = new SidebarDisplay(this, text, toggles, announcements, componentScores, numberFormats);
         belowName = new BelowNameDisplay(this, text);
         updateChecker = new UpdateChecker(getDescription().getVersion(), getLogger());
         if (protocolLib && scoreboards) {
@@ -441,6 +447,7 @@ public final class LuckTAB extends JavaPlugin {
                 }
             }
             toggles.save();
+            tabSorter.update();
             benchmark.record("periodic", System.nanoTime() - start);
         }, INTERVAL_STATIC, INTERVAL_STATIC);
     }
@@ -469,6 +476,7 @@ public final class LuckTAB extends JavaPlugin {
             for (Player player : Bukkit.getOnlinePlayers()) {
                 ranks.refresh(player);
             }
+            tabSorter.update();
             benchmark.record("periodic", System.nanoTime() - start);
         }, INTERVAL_STATIC, INTERVAL_STATIC);
     }
@@ -525,6 +533,8 @@ public final class LuckTAB extends JavaPlugin {
         sidebar.forget(uuid);
         ranks.forget(uuid);
         tabList.forget(uuid);
+        announcements.clear(uuid);
+        tabSorter.forget(uuid);
         if (fakeEntries != null) {
             fakeEntries.forget(uuid);
         }
@@ -629,6 +639,10 @@ public final class LuckTAB extends JavaPlugin {
 
     public PacketSidebar packetSidebar() {
         return packetSidebar;
+    }
+
+    public Announcements announcements() {
+        return announcements;
     }
 
     public WorldTabFilter worldFilter() {

@@ -47,7 +47,7 @@ class ConfigHistoryTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"2.2", "2.4", "2.7", "2.8", "2.9"})
+    @ValueSource(strings = {"2.2", "2.4", "2.7", "2.8", "2.9", "3.0"})
     void oldReleaseConfigIsCompletedAndKeepsItsValues(String release, @TempDir Path dir) throws Exception {
         Path file = dir.resolve("config.yml");
         String old = new String(resource("config-history/" + release + ".yml").readAllBytes(), StandardCharsets.UTF_8);
@@ -57,9 +57,12 @@ class ConfigHistoryTest {
         ConfigHistory.upgrade(file, ConfigHistoryTest::resource, Logger.getAnonymousLogger());
 
         YamlConfiguration after = load(file);
-        assertEquals(4, after.getInt("version"));
+        assertEquals(5, after.getInt("version"));
         assertTrue(after.contains("auto-update"), "auto-update added");
         assertFalse(after.getBoolean("auto-update"));
+        assertEquals(20, after.getInt("ping-refresh-seconds"));
+        assertTrue(after.isSet("tab-list.sort-by"), "sort options added");
+        assertTrue(after.isList("scoreboard.announce.lines"), "announce block added");
         assertTrue(after.contains("icons"), "icons block added");
         assertTrue(after.contains("bedrock"), "bedrock block added");
         assertEquals(before.getString("prefix-source"), after.getString("prefix-source", before.getString("prefix-source")));
@@ -85,7 +88,7 @@ class ConfigHistoryTest {
                 .replace("\nversion: 3", "\nconfig-version: 3");
         Files.writeString(file, current);
         ConfigHistory.upgrade(file, ConfigHistoryTest::resource, Logger.getAnonymousLogger());
-        assertTrue(Files.readString(file).contains("\nversion: 4"));
+        assertTrue(Files.readString(file).contains("\nversion: 5"));
         assertTrue(Files.readString(file).contains("auto-update: false"));
     }
 

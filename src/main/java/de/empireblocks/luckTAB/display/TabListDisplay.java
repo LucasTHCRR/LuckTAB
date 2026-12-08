@@ -74,7 +74,7 @@ public final class TabListDisplay {
             return;
         }
 
-        ConfigurationSection design = Designs.select(designs, player);
+        ConfigurationSection design = Designs.select(designs, player, text);
         if (design == null) {
             return;
         }

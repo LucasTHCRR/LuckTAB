@@ -31,14 +31,15 @@ import de.empireblocks.updaterapi.config.VersionedUpgrader;
 public final class ConfigHistory {
 
     // Vor 2.8 gab es keinen Marker, deshalb stehen 2.2 bis 2.7 unter negativen Nummern und 1.
-    // 2 ist die Datei aus 2.8, 3 die aus 2.9, 4 die aktuelle. Nur die Reihenfolge zaehlt.
+    // 2 ist die Datei aus 2.8, 3 die aus 2.9, 4 die aus 3.0, 5 die aktuelle. Nur die Reihenfolge zaehlt.
     private static final Map<Integer, String> HISTORY = Map.of(
             -2, "config-history/2.2.yml",
             -1, "config-history/2.4.yml",
             1, "config-history/2.7.yml",
             2, "config-history/2.8.yml",
             3, "config-history/2.9.yml",
-            4, "config.yml");
+            4, "config-history/3.0.yml",
+            5, "config.yml");
 
     private ConfigHistory() {}
 

@@ -55,6 +55,7 @@ public final class SidebarDisplay {
     private final Plugin plugin;
     private final TextRenderer text;
     private final Toggles toggles;
+    private final Announcements announcements;
     private final boolean componentScores;
     private final boolean numberFormats;
 
@@ -69,11 +70,12 @@ public final class SidebarDisplay {
     private final Map<String, String> numberCache = new ConcurrentHashMap<>();
     private final Set<UUID> numbersHidden = ConcurrentHashMap.newKeySet();
 
-    public SidebarDisplay(Plugin plugin, TextRenderer text, Toggles toggles,
+    public SidebarDisplay(Plugin plugin, TextRenderer text, Toggles toggles, Announcements announcements,
             boolean componentScores, boolean numberFormats) {
         this.plugin = plugin;
         this.text = text;
         this.toggles = toggles;
+        this.announcements = announcements;
         this.componentScores = componentScores;
         this.numberFormats = numberFormats;
     }
@@ -84,11 +86,16 @@ public final class SidebarDisplay {
             return null;
         }
 
+        ConfigurationSection announced = announcements.view(player);
+        if (announced != null) {
+            return announced;
+        }
+
         ConfigurationSection designs = sidebar.getConfigurationSection("designs");
         if (designs == null) {
             return page(sidebar);
         }
-        return page(Designs.select(designs, player));
+        return page(Designs.select(designs, player, text));
     }
 
     // A design with "pages" shows one page after the other. The current page is laid over the design,

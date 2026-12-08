@@ -61,7 +61,7 @@
 auto-update: false
 
 # Lets updates add new options to this file. Leave it alone.
-version: 4
+version: 5
 
 # Seconds the shown ping stays the same before it is read again (0 = every update).
 ping-refresh-seconds: 20
@@ -149,6 +149,15 @@ tab-list:
 
   # Text behind the player name in the tab list, e.g. the ping.
   name-suffix: " &8· %lucktab_ping_icon% &7%player_ping%ms"
+
+  # Sorts players inside their rank by a placeholder, e.g. "%player_level%" or
+  # "%statistic_player_kills%". The rank always comes first. Empty = by name.
+  # Needs Minecraft 1.21.2+. Works on Folia too.
+  sort-by: ""
+  # true = highest value on top
+  sort-descending: true
+  # true = AFK players move to the end of their rank
+  sort-afk-last: false
 
   # Static info rows in the tab list. These are not real players, so they need
   # ProtocolLib - without it the section is ignored.
@@ -241,10 +250,14 @@ below-name:
   value: "%player_health%"
 
 # ── Header & Footer ───────────────────────────
-# Designs are picked by world, by permission and by platform:
+# Designs are picked by world, by permission, by platform and by condition:
 #   worlds:     [world_nether]   → only in these worlds
 #   permission: lucktab.staff    → only for players holding it
 #   platform:   bedrock          → only for Bedrock players (or: java)
+#   condition:  "%player_level% >= 10"   → only while this is true
+#               Operators: = != > >= < <= with a space on both sides. Without one,
+#               the value counts as true unless it is empty, 0, no, false or null.
+#               A list of conditions works too, then all of them have to be true.
 #   priority:   10               → breaks a tie between two matching designs
 # A design named after a world still works as before. "default" is the fallback.
 #
@@ -283,7 +296,7 @@ header-footer:
 
 # ── Scoreboard Sidebar ────────────────────────
 # Designs are picked exactly like the header and footer designs above:
-# by world, by permission, by platform, and "default" as the fallback.
+# by world, by permission, by platform, by condition, and "default" as the fallback.
 scoreboard:
   enabled: true
 
@@ -303,6 +316,16 @@ scoreboard:
 
   # The red numbers on the right. Paper 1.20.4+ only.
   hide-numbers: true
+
+  # Layout of /lucktab announce <seconds> <text>. The message replaces the line with
+  # %announcement%, a | in the text starts a new line. %announce_seconds% counts down.
+  announce:
+    title: "&6&lAnnouncement"
+    lines:
+      - ""
+      - "%announcement%"
+      - ""
+      - "&8%announce_seconds%s"
 
   designs:
     default:
@@ -344,6 +367,15 @@ scoreboard:
     #     - "&7TPS: &f%server_tps_1%"
     #     - "&7RAM: &f%server_ram_used%&8/&f%server_ram_max%MB"
     #     - "&7Online: &f%server_online%"
+    #     - ""
+    # Example of a scoreboard that only shows while a condition is true:
+    # low_health:
+    #   condition: "%player_health% <= 6"
+    #   priority: 20
+    #   title: "&c&lCareful"
+    #   lines:
+    #     - ""
+    #     - "&7Health: &c%player_health%"
     #     - ""
     # Example of a Bedrock-only scoreboard - the Bedrock sidebar is narrower:
     # bedrock:
