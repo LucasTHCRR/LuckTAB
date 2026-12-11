@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.function.BiFunction;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -62,11 +63,17 @@ public final class TextRenderer {
     // Players whose text is rendered with animations and gradients held still. Every frame
     // change on a Bedrock sidebar makes Geyser rebuild it, so they get the first frame only.
     private volatile Predicate<Player> still = player -> false;
+    // Zeilen anderer Plugins und die Zaehler aus dem Netzwerk
+    private volatile BiFunction<String, Player, String> extras = (text, player) -> text;
 
     public TextRenderer(Plugin plugin, RankRegistry ranks, boolean placeholderApiPresent) {
         this.plugin = plugin;
         this.ranks = ranks;
         this.placeholderApiPresent = placeholderApiPresent;
+    }
+
+    public void setExtras(BiFunction<String, Player, String> extras) {
+        this.extras = extras;
     }
 
     public void advanceGradient() {
@@ -149,7 +156,7 @@ public final class TextRenderer {
     }
 
     public String plainPlaceholders(String text, Player player) {
-        String result = text.replace("%player%", player.getName())
+        String result = extras.apply(text, player).replace("%player%", player.getName())
                 .replace("%world%", player.getWorld().getName())
                 .replace("%server_online%", String.valueOf(Bukkit.getOnlinePlayers().size()))
                 .replace("%server_max_players%", String.valueOf(Bukkit.getMaxPlayers()))
@@ -305,6 +312,7 @@ public final class TextRenderer {
                 .replace("%lucktab_prefix%", prefix)
                 .replace("%lucktab_suffix%", suffix)
                 .replace("%lucktab_color%", color)
+                .replace("%lucktab_group%", group)
                 .replace("%lucktab_rank_display%", prefix + color + group + suffix);
     }
 
@@ -320,8 +328,11 @@ public final class TextRenderer {
         if (text == null) {
             return "";
         }
-        if (text.isEmpty() || !text.contains("<gradient:")) {
+        if (text.indexOf('<') < 0) {
             return text;
+        }
+        if (!text.contains("<gradient:")) {
+            return MiniTags.convert(text, offset);
         }
 
         Matcher matcher = GRADIENT_PATTERN.matcher(text);
@@ -346,7 +357,7 @@ public final class TextRenderer {
         }
 
         matcher.appendTail(result);
-        return result.toString();
+        return MiniTags.convert(result.toString(), offset);
     }
 
     private String colorize(String plain, String formats, String from, String to, float offset) {
