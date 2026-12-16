@@ -53,6 +53,8 @@ public final class RankRegistry {
     private volatile Map<String, String> badges = Map.of();
     private final Map<UUID, RankEntry> cache = new ConcurrentHashMap<>();
     private final Map<UUID, List<String>> groupCache = new ConcurrentHashMap<>();
+    // Prefix und Suffix aus der API, je null wenn nicht gesetzt
+    private final Map<UUID, String[]> overrides = new ConcurrentHashMap<>();
     private volatile UnaryOperator<String> iconizer = text -> text;
     private volatile String badgeSeparator = "";
     private volatile String prefixSource = "lucktab";
@@ -142,7 +144,12 @@ public final class RankRegistry {
     // one from the prefixes list.
     public Collection<RankEntry> displayRanks() {
         if (!SOURCE_LUCKPERMS.equals(prefixSource)) {
-            return ranks.values();
+            if (overrides.isEmpty()) {
+                return ranks.values();
+            }
+            List<RankEntry> all = new ArrayList<>(ranks.values());
+            cache.values().stream().filter(RankEntry::personal).forEach(all::add);
+            return all;
         }
         Map<String, RankEntry> byTeam = new LinkedHashMap<>();
         for (RankEntry entry : cache.values()) {
@@ -172,7 +179,31 @@ public final class RankRegistry {
         }
     }
 
+    public void override(Player player, String prefix, String suffix) {
+        if (prefix == null && suffix == null) {
+            overrides.remove(player.getUniqueId());
+        } else {
+            overrides.put(player.getUniqueId(), new String[] {prefix, suffix});
+        }
+        refresh(player);
+    }
+
+    public String[] overrideOf(Player player) {
+        return overrides.getOrDefault(player.getUniqueId(), new String[2]).clone();
+    }
+
     public RankEntry lookup(Player player) {
+        RankEntry entry = rankOf(player);
+        String[] own = overrides.get(player.getUniqueId());
+        if (entry == null || own == null) {
+            return entry;
+        }
+        String key = String.format("%08x", player.getUniqueId().hashCode());
+        return iconize(new RankEntry(entry.group(), own[0] != null ? own[0] : entry.prefix(),
+                own[1] != null ? own[1] : entry.suffix(), entry.color(), entry.sortOrder(), key));
+    }
+
+    private RankEntry rankOf(Player player) {
         User user = luckPerms.getUserManager().getUser(player.getUniqueId());
         if (user == null) {
             return fallback();
@@ -208,7 +239,7 @@ public final class RankRegistry {
             return null;
         }
         return new RankEntry(entry.group(), iconizer.apply(entry.prefix()), iconizer.apply(entry.suffix()),
-                entry.color(), entry.sortOrder());
+                entry.color(), entry.sortOrder(), entry.teamKey());
     }
 
     private RankEntry highestOf(Set<String> groups) {
@@ -232,6 +263,7 @@ public final class RankRegistry {
     public void forget(UUID uuid) {
         cache.remove(uuid);
         groupCache.remove(uuid);
+        overrides.remove(uuid);
     }
 
     public void clearCache() {

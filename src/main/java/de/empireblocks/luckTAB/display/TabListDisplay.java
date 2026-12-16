@@ -129,7 +129,19 @@ public final class TabListDisplay {
             return;
         }
 
-        float offset = text.gradientOffset();
+        String name = render(player, entry, text.gradientOffset());
+        if (!name.equals(listNames.put(player.getUniqueId(), name))) {
+            player.setPlayerListName(name);
+        }
+    }
+
+    // Der Name ohne laufende Gradients, so geht er an die anderen Server im Netzwerk
+    public String stillName(Player player) {
+        RankEntry entry = ranks.cached(player);
+        return entry == null ? player.getName() : render(player, entry, 0.0F);
+    }
+
+    private String render(Player player, RankEntry entry, float offset) {
         String raw = afkTag(player)
                 + text.gradient(entry.prefix(), offset)
                 + nameColor(player, entry)
@@ -137,10 +149,7 @@ public final class TabListDisplay {
                 + text.gradient(entry.suffix(), offset)
                 + suffix(player);
 
-        String name = text.parse(raw);
-        if (!name.equals(listNames.put(player.getUniqueId(), name))) {
-            player.setPlayerListName(name);
-        }
+        return text.parse(raw);
     }
 
     public void forget(UUID uuid) {

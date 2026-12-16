@@ -119,6 +119,21 @@ public final class TeamDisplay {
             }
             last.put(name, wanted);
         }
+
+        // Teams mit eigenem Prefix gehen wieder weg, sobald niemand mehr darin ist
+        last.keySet().removeIf(name -> {
+            if (rendered.containsKey(name)) {
+                return false;
+            }
+            Team team = board.getTeam(name);
+            if (team != null && team.getSize() > 0) {
+                return false;
+            }
+            if (team != null) {
+                team.unregister();
+            }
+            return true;
+        });
     }
 
     public void updateSortingFor(Player observer) {
@@ -227,6 +242,11 @@ public final class TeamDisplay {
                 team.unregister();
             }
         }
+    }
+
+    public Team teamOrCreate(Scoreboard board, String name) {
+        Team team = board.getTeam(name);
+        return team != null ? team : createTeam(board, name);
     }
 
     private Team createTeam(Scoreboard board, String name) {

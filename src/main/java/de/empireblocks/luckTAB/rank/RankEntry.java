@@ -18,9 +18,18 @@
 
 package de.empireblocks.luckTAB.rank;
 
-public record RankEntry(String group, String prefix, String suffix, String color, int sortOrder) {
+// teamKey ist sonst die Gruppe. Ein Spieler mit eigenem Prefix aus der API braucht ein eigenes Team.
+public record RankEntry(String group, String prefix, String suffix, String color, int sortOrder, String teamKey) {
 
     private static final int MAX_TEAM_NAME_LENGTH = 16;
+
+    public RankEntry(String group, String prefix, String suffix, String color, int sortOrder) {
+        this(group, prefix, suffix, color, sortOrder, group);
+    }
+
+    public boolean personal() {
+        return !teamKey.equals(group);
+    }
 
     public String teamName() {
         return teamName(false, false);
@@ -43,7 +52,7 @@ public record RankEntry(String group, String prefix, String suffix, String color
     // The marker is part of the sort block, not of the group name: a group literally called
     // "hidden" would otherwise produce the same team name as the hidden mirror of another group.
     private String teamName(char marker) {
-        String name = ("lt_" + String.format("%03d", sortOrder) + marker + "_" + group)
+        String name = ("lt_" + String.format("%03d", sortOrder) + marker + "_" + teamKey)
                 .replaceAll("[^a-zA-Z0-9_]", "");
         return name.length() > MAX_TEAM_NAME_LENGTH ? name.substring(0, MAX_TEAM_NAME_LENGTH) : name;
     }
