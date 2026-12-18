@@ -31,9 +31,8 @@ import com.comphenix.protocol.ProtocolLibrary;
 import com.comphenix.protocol.events.PacketContainer;
 import com.comphenix.protocol.wrappers.EnumWrappers;
 import com.comphenix.protocol.wrappers.PlayerInfoData;
-import com.comphenix.protocol.wrappers.WrappedChatComponent;
-import com.comphenix.protocol.wrappers.WrappedGameProfile;
 import de.empireblocks.luckTAB.text.TextRenderer;
+import de.empireblocks.luckTAB.util.Profiles;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
@@ -57,7 +56,7 @@ public final class FakeTabEntries {
 
     // One stable profile per slot, so a refresh updates the existing row instead of stacking up
     // a new one next to it.
-    private final Map<Integer, WrappedGameProfile> profiles = new ConcurrentHashMap<>();
+    private final Map<Integer, String> profiles = new ConcurrentHashMap<>();
     // The rows each viewer already has. A row is added once; afterwards only a changed text goes
     // out. Re-adding every row every two seconds made Geyser spawn a fresh player list entry,
     // skin included, for each of them.
@@ -93,17 +92,16 @@ public final class FakeTabEntries {
         List<PlayerInfoData> added = new ArrayList<>();
         List<PlayerInfoData> changed = new ArrayList<>();
         for (int i = 0; i < entries.size(); i++) {
-            WrappedGameProfile profile = profiles.computeIfAbsent(i, this::profile);
+            String name = profiles.computeIfAbsent(i, FakeTabEntries::name);
             String rendered = text.renderLine(entries.get(i), viewer);
             current.add(rendered);
 
             Team team = board.getTeam(teamName);
-            if (team != null && !team.hasEntry(profile.getName())) {
-                team.addEntry(profile.getName());
+            if (team != null && !team.hasEntry(name)) {
+                team.addEntry(name);
             }
 
-            PlayerInfoData row = new PlayerInfoData(profile, config.getInt("ping", 0),
-                    EnumWrappers.NativeGameMode.SURVIVAL, WrappedChatComponent.fromLegacyText(rendered));
+            PlayerInfoData row = Profiles.row(rowId(i), name, "", "", config.getInt("ping", 0), rendered);
             if (previous == null || i >= previous.size()) {
                 added.add(row);
             } else if (!rendered.equals(previous.get(i))) {
@@ -138,8 +136,8 @@ public final class FakeTabEntries {
         }
 
         List<UUID> uuids = new ArrayList<>();
-        for (WrappedGameProfile profile : profiles.values()) {
-            uuids.add(profile.getUUID());
+        for (int index : profiles.keySet()) {
+            uuids.add(rowId(index));
         }
 
         PacketContainer packet = new PacketContainer(PacketType.Play.Server.PLAYER_INFO_REMOVE);
@@ -159,12 +157,16 @@ public final class FakeTabEntries {
 
     // The profile name is what the client matches against scoreboard teams, so it has to be
     // stable, unique and within the 16 character name limit.
-    private WrappedGameProfile profile(int index) {
+    private static String name(int index) {
         String name = ("!LT" + index);
         if (name.length() > NAME_LIMIT) {
             name = name.substring(0, NAME_LIMIT);
         }
-        return new WrappedGameProfile(UUID.nameUUIDFromBytes(("LuckTAB:" + index).getBytes()), name);
+        return name;
+    }
+
+    private static UUID rowId(int index) {
+        return UUID.nameUUIDFromBytes(("LuckTAB:" + index).getBytes());
     }
 
     private void ensureTeam(Scoreboard board, String name) {
