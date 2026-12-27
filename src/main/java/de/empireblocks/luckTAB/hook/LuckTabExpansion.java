@@ -63,8 +63,19 @@ public final class LuckTabExpansion extends PlaceholderExpansion {
             String icon = plugin.text().icons().get(params.substring("icon_".length()));
             return icon == null ? null : plugin.text().parse(icon);
         }
+        if (params.startsWith("online_")) {
+            return String.valueOf(plugin.network().online(params.substring("online_".length())));
+        }
+        if (params.equals("network_online")) {
+            return String.valueOf(plugin.network().active()
+                    ? plugin.network().total() : org.bukkit.Bukkit.getOnlinePlayers().size());
+        }
         if (player == null) {
             return "";
+        }
+
+        if (params.startsWith("line_")) {
+            return plugin.text().parse(plugin.customLine(player, params.substring("line_".length())));
         }
 
         RankEntry entry = plugin.ranks().cachedOrLookup(player);

@@ -24,6 +24,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
+import java.util.regex.Matcher;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.logging.Level;
@@ -43,9 +47,12 @@ import de.empireblocks.luckTAB.listener.LegacyChatListener;
 import de.empireblocks.luckTAB.listener.PaperChatListener;
 import de.empireblocks.luckTAB.listener.PlayerConnectionListener;
 import de.empireblocks.luckTAB.listener.PlayerStateListener;
+import de.empireblocks.luckTAB.display.NametagLines;
 import de.empireblocks.luckTAB.display.PacketSidebar;
 import de.empireblocks.luckTAB.display.WorldTabFilter;
 import de.empireblocks.luckTAB.migration.LuckPermsMigrator;
+import de.empireblocks.luckTAB.network.NetworkRows;
+import de.empireblocks.luckTAB.network.NetworkTab;
 import de.empireblocks.luckTAB.rank.RankRegistry;
 import de.empireblocks.luckTAB.text.TextRenderer;
 import de.empireblocks.luckTAB.update.AutoUpdate;
@@ -76,8 +83,11 @@ public final class LuckTAB extends JavaPlugin {
     private static final long INTERVAL_PLAIN = 10L;
 
     private static final long INTERVAL_STATIC = 40L;
+    private static final long INTERVAL_NAMETAG_LINES = 10L;
     private static final int BSTATS_PLUGIN_ID = 32022;
     private static final long DEFAULT_BEDROCK_INTERVAL = 20L;
+
+    private static final Pattern CUSTOM_LINE = Pattern.compile("%lucktab_line_([A-Za-z0-9_]+)%");
 
     private LuckPerms luckPerms;
     private boolean paper;
@@ -107,6 +117,9 @@ public final class LuckTAB extends JavaPlugin {
     private WorldTabFilter worldFilter;
     private Announcements announcements;
     private TabSorter tabSorter;
+    private NetworkTab network;
+    private NametagLines nametagLines;
+    private final Map<UUID, Map<String, String>> customLines = new ConcurrentHashMap<>();
     private PacketSidebar packetSidebar;
 
     private SchedulerAdapter.Task animationTask;
@@ -183,10 +196,19 @@ public final class LuckTAB extends JavaPlugin {
             getLogger().info("ProtocolLib found - the sidebar is sent as packets on Folia.");
         }
 
+        network = new NetworkTab(this, protocolLib ? new NetworkRows(this) : null);
+        if (protocolLib && scoreboards) {
+            nametagLines = new NametagLines(this);
+        } else if (!getConfig().getStringList("nametags.extra-lines").isEmpty()) {
+            getLogger().warning("nametags.extra-lines needs ProtocolLib and does not work on Folia.");
+        }
+        text.setExtras((line, player) -> network.placeholders(customLines(line, player)));
+
         ranks.load(getConfig());
         text.reload();
         Afk.resolve();
         loadBedrock(true);
+        network.load();
 
         registerCommand();
         registerToggleAlias();
@@ -290,6 +312,12 @@ public final class LuckTAB extends JavaPlugin {
             return;
         }
 
+        if (network != null) {
+            network.removeRows();
+        }
+        if (nametagLines != null) {
+            nametagLines.clear();
+        }
         unregisterAllTeams();
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (fakeEntries != null) {
@@ -392,7 +420,7 @@ public final class LuckTAB extends JavaPlugin {
     // the counters are all that changes, and they do not need ten renders per second.
     private long chooseAnimationInterval() {
         String config = getConfig().saveToString();
-        boolean animated = config.contains("<gradient:") || config.contains("%anim_");
+        boolean animated = config.contains("<gradient") || config.contains("<rainbow") || config.contains("%anim_");
         return animated ? INTERVAL_ANIMATION : INTERVAL_PLAIN;
     }
 
@@ -426,6 +454,9 @@ public final class LuckTAB extends JavaPlugin {
             long afterSidebar = System.nanoTime();
 
             teams.updatePrefixes(due);
+            if (nametagLines != null && text.tick() % INTERVAL_NAMETAG_LINES < animationInterval) {
+                nametagLines.update();
+            }
 
             benchmark.record("tab-list", afterTab - start);
             benchmark.record("sidebar", afterSidebar - afterTab);
@@ -448,6 +479,7 @@ public final class LuckTAB extends JavaPlugin {
             }
             toggles.save();
             tabSorter.update();
+            network.update();
             benchmark.record("periodic", System.nanoTime() - start);
         }, INTERVAL_STATIC, INTERVAL_STATIC);
     }
@@ -477,6 +509,7 @@ public final class LuckTAB extends JavaPlugin {
                 ranks.refresh(player);
             }
             tabSorter.update();
+            network.update();
             benchmark.record("periodic", System.nanoTime() - start);
         }, INTERVAL_STATIC, INTERVAL_STATIC);
     }
@@ -535,6 +568,11 @@ public final class LuckTAB extends JavaPlugin {
         tabList.forget(uuid);
         announcements.clear(uuid);
         tabSorter.forget(uuid);
+        customLines.remove(uuid);
+        network.forget(uuid);
+        if (nametagLines != null) {
+            nametagLines.forget(uuid);
+        }
         if (fakeEntries != null) {
             fakeEntries.forget(uuid);
         }
@@ -565,6 +603,11 @@ public final class LuckTAB extends JavaPlugin {
         text.reload();
         Afk.resolve();
         loadBedrock(false);
+        network.load();
+        network.removeRows();
+        if (nametagLines != null) {
+            nametagLines.clear();
+        }
         tabList.clearCaches();
         startTasks();
         worldFilter.syncAll();
@@ -643,6 +686,34 @@ public final class LuckTAB extends JavaPlugin {
 
     public Announcements announcements() {
         return announcements;
+    }
+
+    public NetworkTab network() {
+        return network;
+    }
+
+    // Zeilen aus der API, im Text als %lucktab_line_<id>%. Nicht gesetzt heisst leer.
+    public void setCustomLine(Player player, String id, String line) {
+        if (line == null) {
+            Map<String, String> own = customLines.get(player.getUniqueId());
+            if (own != null) {
+                own.remove(id);
+            }
+        } else {
+            customLines.computeIfAbsent(player.getUniqueId(), key -> new ConcurrentHashMap<>()).put(id, line);
+        }
+    }
+
+    public String customLine(Player player, String id) {
+        return customLines.getOrDefault(player.getUniqueId(), Map.of()).getOrDefault(id, "");
+    }
+
+    private String customLines(String line, Player player) {
+        if (!line.contains("%lucktab_line_")) {
+            return line;
+        }
+        return CUSTOM_LINE.matcher(line).replaceAll(match ->
+                Matcher.quoteReplacement(customLine(player, match.group(1))));
     }
 
     public WorldTabFilter worldFilter() {

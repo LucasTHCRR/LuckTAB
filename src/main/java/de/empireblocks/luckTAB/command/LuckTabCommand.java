@@ -18,14 +18,19 @@
 
 package de.empireblocks.luckTAB.command;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.logging.Level;
 
 import de.empireblocks.luckTAB.LuckTAB;
 import de.empireblocks.luckTAB.display.Designs;
 import de.empireblocks.luckTAB.migration.LuckPermsMigrator;
+import de.empireblocks.luckTAB.migration.TabImporter;
 import de.empireblocks.luckTAB.rank.RankEntry;
 import de.empireblocks.luckTAB.util.Afk;
 import de.empireblocks.luckTAB.util.Bedrock;
@@ -35,13 +40,15 @@ import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
+import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 
 public final class LuckTabCommand implements TabExecutor {
 
     private static final List<String> SUB_COMMANDS =
             List.of("reload", "migrate", "toggle", "setprefix", "setsuffix", "benchmark", "icons",
-                    "announce", "debug");
+                    "announce", "debug", "import");
     private static final List<String> DIRECTIONS = List.of("to-luckperms", "from-luckperms");
 
     private static final int MAX_ANNOUNCE_SECONDS = 86_400;
@@ -73,6 +80,7 @@ public final class LuckTabCommand implements TabExecutor {
             case "icons" -> icons(sender);
             case "announce" -> announce(sender, args);
             case "debug" -> debug(sender, args);
+            case "import" -> importTab(sender, args);
             case "migrate" -> migrate(sender, args.length > 1 ? args[1] : "");
             case "setprefix" -> setField(sender, args, PREFIX_FIELD, "prefix");
             case "setsuffix" -> setField(sender, args, SUFFIX_FIELD, "suffix");
@@ -88,6 +96,9 @@ public final class LuckTabCommand implements TabExecutor {
         }
         if (args.length == 1) {
             return matching(SUB_COMMANDS, args[0]);
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("import")) {
+            return matching(List.of("tab"), args[1]);
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("migrate")) {
             return matching(DIRECTIONS, args[1]);
@@ -173,6 +184,56 @@ public final class LuckTabCommand implements TabExecutor {
         }
         if (line.length() > 0) {
             sender.sendMessage(plugin.text().parse(line.toString().trim()));
+        }
+    }
+
+    private void importTab(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("lucktab.migrate")) {
+            deny(sender);
+            return;
+        }
+        File folder = new File(plugin.getDataFolder().getParentFile(), "TAB");
+        File config = new File(folder, "config.yml");
+        File groups = new File(folder, "groups.yml");
+        if (args.length < 2 || !args[1].equalsIgnoreCase("tab")) {
+            sender.sendMessage(plugin.text().parse("&6LuckTAB &7- Usage: &f/lucktab import tab"));
+            return;
+        }
+        if (!config.isFile() || !groups.isFile()) {
+            sender.sendMessage(plugin.text().parse("&cplugins/TAB/config.yml or groups.yml not found."));
+            return;
+        }
+
+        YamlConfiguration source = new YamlConfiguration();
+        YamlConfiguration sourceGroups = new YamlConfiguration();
+        YamlConfiguration animations = new YamlConfiguration();
+        TabImporter importer = new TabImporter();
+        File own = new File(plugin.getDataFolder(), "config.yml");
+        File backup = new File(plugin.getDataFolder(), "config.yml.before-import-" + System.currentTimeMillis());
+        try {
+            source.load(config);
+            sourceGroups.load(groups);
+            File animationFile = new File(folder, "animations.yml");
+            if (animationFile.isFile()) {
+                animations.load(animationFile);
+            }
+            Files.copy(own.toPath(), backup.toPath());
+            importer.run(source, sourceGroups, animations, plugin.getConfig());
+        } catch (IOException | InvalidConfigurationException | RuntimeException exception) {
+            plugin.reloadConfig();
+            plugin.getLogger().log(Level.WARNING, "Import from TAB failed, config.yml was not changed.", exception);
+            sender.sendMessage(plugin.text().parse("&cImport failed, nothing was changed. See the console."));
+            return;
+        }
+        plugin.saveConfig();
+        plugin.reload();
+
+        sender.sendMessage(plugin.text().parse("&aImported from TAB. &7Your old config is &f" + backup.getName()));
+        for (String note : importer.notes()) {
+            sender.sendMessage("- " + note);
+        }
+        if (Bukkit.getPluginManager().isPluginEnabled("TAB")) {
+            sender.sendMessage(plugin.text().parse("&eTAB is still running. Remove it and restart, both cannot work together."));
         }
     }
 
@@ -363,6 +424,7 @@ public final class LuckTabCommand implements TabExecutor {
         sender.sendMessage(plugin.text().parse("&f/lucktab icons &7- List the available icons"));
         sender.sendMessage(plugin.text().parse("&f/lucktab announce <seconds> <text> &7- Show a message in every sidebar"));
         sender.sendMessage(plugin.text().parse("&f/lucktab debug [player] &7- Show rank, team and chosen designs"));
+        sender.sendMessage(plugin.text().parse("&f/lucktab import tab &7- Take over groups and designs from TAB"));
         sender.sendMessage(plugin.text().parse("&f/lucktab migrate to-luckperms &7- Push prefixes to LuckPerms"));
         sender.sendMessage(plugin.text().parse("&f/lucktab migrate from-luckperms &7- Pull prefixes from LuckPerms"));
     }

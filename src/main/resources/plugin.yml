@@ -22,7 +22,7 @@ softdepend:
 commands:
   lucktab:
     description: LuckTAB management command
-    usage: /lucktab <reload|toggle|setprefix|setsuffix|icons|announce|debug|benchmark|migrate>
+    usage: /lucktab <reload|toggle|setprefix|setsuffix|icons|announce|debug|benchmark|migrate|import>
     permission: lucktab.use
 
 permissions:

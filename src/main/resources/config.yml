@@ -171,6 +171,20 @@ tab-list:
       - "&bDiscord: &fdc.gg/paperstream"
       - "&bStore: &fstore.example.net"
 
+# ── Network ───────────────────────────────────
+# One tab list for all servers behind Velocity or BungeeCord. Put LuckTAB on every server and
+# give each one its own name, the proxy needs no plugin. On Velocity
+# bungee-plugin-message-channel has to be true (it is by default).
+# Only switch this on when players can join through the proxy only.
+#   %online_<server-name>%   - players on that server
+#   %network_online%         - players on all servers together
+network:
+  enabled: false
+  server-name: ""
+  # Players of the other servers in the tab list. Needs ProtocolLib.
+  # false = only the two placeholders.
+  show-players: true
+
 # ── Chat Format ───────────────────────────────
 useChatFormat: true
 
@@ -237,6 +251,12 @@ nametags:
   hidden-worlds: []
   # Everyone with this permission has no name tag. Leave empty to disable.
   hidden-permission: ""
+
+  # Extra lines above the name, e.g. "&7Clan: &f%clan_name%". A line whose placeholders are all
+  # empty is left out. Needs ProtocolLib, not on Folia, and Bedrock players do not see them.
+  extra-lines: []
+  # How far above the head they start, in blocks
+  extra-lines-height: 0.5
 
 # ── Second line under the name ────────────────
 # Minecraft renders this slot as "<number> <title>", so the number has to come
