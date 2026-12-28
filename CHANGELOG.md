@@ -1,9 +1,37 @@
 # Changelog
 
-## Unreleased
+## 4.0.0.0-RELEASE
+
+LuckTAB passed 4,000 downloads on Modrinth, thank you all. The four digits are for that.
+
+### Added
+
+- Designs can have a `condition`, for example `condition: "%player_health% <= 6"`. The sidebar or
+  header/footer only shows while it is true. A list works too, then all of them have to be true.
+- `/lucktab announce <seconds> <text>` puts a message into every sidebar and goes back to the normal
+  design afterwards. `|` starts a new line, `/lucktab announce stop` ends it early. The layout is in
+  `scoreboard.announce`.
+- `tab-list.sort-by` sorts players inside their rank by any placeholder, `sort-afk-last` moves AFK
+  players to the end of their rank. Both need Minecraft 1.21.2 or newer.
+- `/lucktab debug [player]` shows rank, team and why a design was chosen or not.
+- One tab list for the whole network. With `network.enabled` the servers behind Velocity or BungeeCord
+  share their players, the proxy needs no plugin. `%online_<server>%` and `%network_online%` count them.
+  The rows need ProtocolLib.
+- `nametags.extra-lines` shows more lines above the name, a clan for example. Needs ProtocolLib and
+  does not work on Folia.
+- MiniMessage colors in every text: `<red>`, `<#ff0000>`, `<bold>`, `<rainbow>` and gradients with more
+  than two colors. The `&` codes stay as they are.
+- `/lucktab import tab` takes over groups, header/footer, scoreboards and animations from a TAB
+  config and keeps a copy of your old file.
+- `LuckTabAPI` for other plugins: own prefix or suffix for a player, lines for the sidebar
+  (`%lucktab_line_<id>%`), a sidebar for some seconds, announcements.
+- `%lucktab_group%` works without PlaceholderAPI.
+- `ping-refresh-seconds`: the shown ping stays the same for 20 seconds by default instead of jumping
+  around on every update. 0 brings the old behaviour back.
 
 ### Fixed
 
+- `tab-list.fake-entries` failed on Minecraft 1.21.9 and newer.
 - config.yml upgrades added options a second time when the file held a list written with the
   dash at the key's indentation, which is how the server saves it after `/lucktab setprefix`.
   This comes with updater-api 1.7.0.
@@ -13,6 +41,9 @@
 - The update notice and `auto-update` use the same code from the updater-api.
 - config.yml keeps one backup per version the file started from, `config.yml.bak-<version>`,
   next to the latest `config.yml.bak`.
+
+Tested on Paper 1.21.11 (two servers behind Velocity, ProtocolLib 5.4.0), Paper 26.3 and Folia 1.21.11. Not tested:
+Spigot, BungeeCord, and Bedrock players with the new features.
 
 ## 3.0.0-RELEASE
 

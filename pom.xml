@@ -7,7 +7,7 @@
 
     <groupId>de.empireblocks</groupId>
     <artifactId>LuckTAB</artifactId>
-    <version>3.0.0-RELEASE</version>
+    <version>4.0.0.0-RELEASE</version>
     <packaging>jar</packaging>
 
     <name>LuckTAB</name>

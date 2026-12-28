@@ -38,8 +38,8 @@ Full documentation is in the [wiki](https://codeberg.org/LucasTHCR/LuckTAB/wiki)
 - Java 21
 - [LuckPerms](https://luckperms.net) (required)
 - [PlaceholderAPI](https://www.spigotmc.org/resources/6245/) (optional)
-- [ProtocolLib](https://www.spigotmc.org/resources/1997/) (optional, only for the
-  static info rows in the tab list)
+- [ProtocolLib](https://www.spigotmc.org/resources/1997/) (optional, for the
+  static info rows, players of other servers, extra name tag lines and the sidebar on Folia)
 - EssentialsX, CMI or Purpur (optional, for the AFK tag)
 - Geyser or Floodgate (optional, for Bedrock players)
 
@@ -61,7 +61,10 @@ still for them. They can also get their own sidebar and header/footer design wit
 | `/lucktab setprefix <group> <prefix>` | Change a rank prefix in game and reload | `lucktab.edit` |
 | `/lucktab setsuffix <group> <suffix>` | Change a rank suffix in game and reload | `lucktab.edit` |
 | `/lucktab icons` | List the available icons | `lucktab.icons` |
+| `/lucktab announce <seconds> <text>` | Show a message in every sidebar, a pipe character starts a new line, `stop` ends it | `lucktab.announce` |
+| `/lucktab debug [player]` | Rank, team and why a design was chosen | `lucktab.debug` |
 | `/lucktab benchmark` | What the updates cost, in microseconds per section | `lucktab.benchmark` |
+| `/lucktab import tab` | Take over groups, header/footer, scoreboards and animations from TAB | `lucktab.migrate` |
 | `/lucktab migrate to-luckperms` | Write the configured prefixes into LuckPerms groups | `lucktab.migrate` |
 | `/lucktab migrate from-luckperms` | Read the prefixes of all LuckPerms groups back into the config | `lucktab.migrate` |
 
@@ -113,6 +116,23 @@ scoreboard:
         - "&7TPS: &f%server_tps_1%"
 ```
 
+A `condition` works the same way. This one takes over while a player is low on health:
+
+```yaml
+scoreboard:
+  designs:
+    low_health:
+      condition: "%player_health% <= 6"
+      priority: 20
+      title: "&c&lCareful"
+      lines:
+        - "&7Health: &c%player_health%"
+```
+
+Operators are `=`, `!=`, `>`, `>=`, `<` and `<=` with a space on both sides.
+
+`tab-list.sort-by` sorts the players inside a rank by a placeholder, on Minecraft 1.21.2 and newer.
+
 Lines whose placeholders all come back empty, `0` or `null` are dropped instead of
 leaving a gap, so `&7Clan: &f%clan_name%` is simply not there for a player without a
 clan. Empty spacer lines always stay.
@@ -121,6 +141,30 @@ clan. Empty spacer lines always stay.
 anywhere a placeholder is allowed. A header and footer design can carry `frames`
 instead of one fixed block and rotate through them.
 
+### Several servers
+
+`network` puts the players of all servers behind Velocity or BungeeCord into one tab list. LuckTAB
+goes on every server, each gets its own `server-name`, and the proxy needs nothing. Only use it when
+players can join through the proxy only.
+
+```yaml
+network:
+  enabled: true
+  server-name: lobby
+```
+
+An empty server cannot report anything, so its last player can stay in the list for up to 20 seconds.
+
+### For developers
+
+`LuckTabAPI` shows a player a sidebar for a while, then their normal one comes back:
+
+```java
+LuckTabAPI.showSidebar(player, "&6&lRound 3", List.of("&7Kills: &f5"), 10);
+LuckTabAPI.setPrefix(player, "<rainbow>[Winner]</rainbow> ");
+LuckTabAPI.setLine(player, "job", "&7Job: &fMiner"); // %lucktab_line_job% in the config
+```
+
 ### Colors
 
 | Syntax | Example |
@@ -128,6 +172,7 @@ instead of one fixed block and rotate through them.
 | Legacy | `&a`, `&l`, `&r` |
 | Hex | `&#FF5555` |
 | Gradient | `<gradient:#FF0000:#FF7700>text</gradient>` |
+| MiniMessage | `<red>`, `<#FF5555>`, `<bold>`, `<rainbow>text</rainbow>` |
 
 Gradients animate: the color wave shifts a little every two ticks, so a prefix
 slowly cycles through its range.
